@@ -1,5 +1,6 @@
 .list-tones {
     background-color: #0d1e3e;
+    color: white;
     box-sizing: border-box;
     max-height: 100%;
     overflow-y: auto;
@@ -27,8 +28,31 @@
     outline: none;
 }
 
+    .list-tones li {
+        display: flex;
+        justify-content: space-between;
+        break-inside: avoid;
+    }
+
     .list-tones li:hover {
         background-color: #ffffff42;
+    }
+
+.add-tone {
+    flex-shrink: 0;
+    width: 28px;
+    margin-left: 4px;
+    background: none;
+    border: none;
+    color: #8fc7ff;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+    .add-tone:hover {
+        background-color: #2e5fa8;
+        color: white;
     }
 
 .category-select {

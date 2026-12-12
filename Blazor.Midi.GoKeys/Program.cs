@@ -13,5 +13,7 @@ builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.
 builder.Services.AddSingleton(serviceProvider => (IJSInProcessRuntime)serviceProvider.GetRequiredService<IJSRuntime>());
 
 builder.Services.AddScoped<IToneService, ToneService>();
+builder.Services.AddScoped<IAppConfigService, AppConfigService>();
+builder.Services.AddScoped<IToneListService, ToneListService>();
 
 await builder.Build().RunAsync();

@@ -6,6 +6,11 @@
 				  Class="power-button-icon"
 				  OnClick="PowerClick"	 
 				  Appearance="Appearance.Extended" />
+		<GKButton Caption="demo"
+				  title="Try the app without a keyboard"
+				  ShowIndicator="true"
+				  IsIndicatorOn="@_isDemo"
+				  OnClick="DemoClick" />
 	</div>
 
 	<div class="box box-5">
@@ -13,7 +18,7 @@
 			<GKLCD Disabled="@(!_isConnected)"
 				   TextStates="@_connectionStatus"
 				   MainContent="@_mainContent"	  
-				   ActiveMenuIndex="@_activePanelIndex" />
+				   ActiveMenuIndexes="@GetActiveMenuIndexes()" />
 		</div>
 		<div class="functions">
 			<GKButton Caption="f1"
@@ -27,7 +32,7 @@
 			<GKButton Caption="f3"
 					  CaptionPosition="CaptionPosition.Inside"
 					  Style="flex: 1;"
-					  OnClick="@(() => SelectBottomPanel(BottomComponents[nameof(PresetsPanel)]))" />
+					  OnClick="TogglePresetsPanel" />
 			<GKButton Caption="f4"
 					  CaptionPosition="CaptionPosition.Inside"
 					  Style="flex: 1;"

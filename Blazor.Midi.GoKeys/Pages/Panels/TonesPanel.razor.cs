@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Components;
 
 namespace Blazor.Midi.GoKeys.Pages;
 
-public partial class TonesPanel
+public partial class TonesPanel : IDisposable
 {
     [Inject] private IToneService ToneService { get; set; } = default!;
+    [Inject] private IToneListService ToneListService { get; set; } = default!;
+    [Inject] private IAppConfigService ConfigService { get; set; } = default!;
 
     /// <summary />
     [Parameter]
@@ -15,9 +17,16 @@ public partial class TonesPanel
     [Parameter]
     public EventCallback<Tone> OnToneClickCallback { get; set; }
 
+    /// <summary />
+    [Parameter]
+    public EventCallback<Tone> OnToneAddCallback { get; set; }
+
     private string? _category { get; set; }
     private List<Tone> selectedTones = new();
     private string? _searchText;
+
+    /// <summary />
+    protected override void OnInitialized() => ConfigService.Changed += StateHasChanged;
 
     private void PreselectClick(string category)
     {
@@ -57,4 +66,7 @@ public partial class TonesPanel
     {
         await OnToneClickCallback.InvokeAsync(tone);
     }
+
+    /// <summary />
+    public void Dispose() => ConfigService.Changed -= StateHasChanged;
 }

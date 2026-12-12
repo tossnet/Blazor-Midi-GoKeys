@@ -2,6 +2,7 @@
 let output = null;
 const instrumentName = ['go:keys', 'roland', 'bluetooth'];
 let dotNetHelper = null;
+let isSimulated = false;
 
 export function setOnStateChangeCallback(dotnetRef) {
     dotNetHelper = dotnetRef;
@@ -39,25 +40,7 @@ export async function connectMIDI() {
             };
         });
 
-        // Fonction commune pour gérer les interactions avec les touches
-        const handlePianoKeyInteraction = (event: Event) => {
-            const target = event.target as HTMLElement;
-            if (target && target.classList.contains('piano-key')) {
-                const note = target.dataset?.note;
-                if (note && output) {
-                    console.log(`🎹 Piano key ${event.type}: ${note}`);
-                    const midiNote = noteNameToMidi(note, 4);
-                    playNote(midiNote, 100, 1000);
-                }
-            }
-        };
-
-        // Écouter plusieurs types d'événements
-        const eventTypes = ['touchstart', 'mousedown'];
-        eventTypes.forEach(eventType => {
-            document.addEventListener(eventType, handlePianoKeyInteraction);
-        });
-
+        listenPianoKeys();
     }
     midiAccess.outputs.forEach((out) => {
         console.info('🎹 output', out && out.name);
@@ -73,8 +56,49 @@ export async function connectMIDI() {
     return true;
 }
 
+// Demo mode: fake a connected keyboard, outgoing messages are only logged
+export function connectSimulatedMIDI() {
+    output = {
+        id: 'simulated',
+        name: 'GO:KEYS (demo)',
+        // Log when the message is due, as a real output would send it
+        send: (data: number[], timestamp: number = 0) => setTimeout(
+            () => console.log('🎹 [demo] send', data.map(b => b.toString(16).padStart(2, '0')).join(' ')),
+            Math.max(0, timestamp - performance.now())),
+        close: async () => { }
+    };
+    isSimulated = true;
+    listenPianoKeys();
+    return true;
+}
+
+// The handler reference is stable, so reconnecting does not register it twice
+function listenPianoKeys() {
+    ['touchstart', 'mousedown'].forEach(eventType => {
+        document.addEventListener(eventType, handlePianoKeyInteraction);
+    });
+}
+
+function handlePianoKeyInteraction(event: Event) {
+    const target = event.target as HTMLElement;
+    if (target && target.classList.contains('piano-key')) {
+        const note = target.dataset?.note;
+        if (note && output) {
+            console.log(`🎹 Piano key ${event.type}: ${note}`);
+            const midiNote = noteNameToMidi(note, 4);
+            playNote(midiNote, 100, 1000);
+
+            if (isSimulated) {
+                // Act as if the note was also played on the physical keyboard
+                manageMIDIMessage({ data: [0x90, midiNote, 100] });
+            }
+        }
+    }
+}
+
 export async function disconnectMIDI() {
     try {
+        isSimulated = false;
         if (output) {
             await output.close();
             output = null;
@@ -88,7 +112,6 @@ export async function disconnectMIDI() {
                 output.close();
             });
             midiAccess.onstatechange = null;
-            dotNetHelper = null;
             midiAccess = null;
             console.log('🎹 MIDI access disconnected');
         }
@@ -100,7 +123,7 @@ export async function disconnectMIDI() {
     }
 }
 
-export function sendProgramChange(channel, msb, lsb, pc) {
+export function sendProgramChange(channel, msb, lsb, pc, playPreview = true) {
     if (!output)
         return;
 
@@ -114,6 +137,9 @@ export function sendProgramChange(channel, msb, lsb, pc) {
     output.send([0xB0 | ch, 0x00, msbVal]);
     output.send([0xB0 | ch, 0x20, lsbVal]);
     output.send([0xC0 | ch, pcVal]);
+
+    if (!playPreview)
+        return;
 
     //Play sample :
     //0x90 + 3 pour le canal 4
@@ -171,24 +197,24 @@ function manageMIDIMessage(message) {
     }
 }
 
-function playNote(note = 60, velocity = 127, duration = 500) {
+// startTime is a performance.now() timestamp: the browser schedules the messages itself, more precisely than setTimeout
+function playNote(note = 60, velocity = 127, duration = 500, startTime = performance.now()) {
 
     // Exemple : vibrato rate légèrement augmenté sur le canal 4
-    //output.send([0xB3, 0x7E, 0x50]); // 0x50 = 80 décimal > 0x40 → augmente le vibrato
+    //output.send([0xB3, 0x4C, 0x50]); // 0x50 = 80 décimal > 0x40 → augmente le vibrato
 
     // example résonance :
     //output.send([0xB3, 0x47, 0x50]); // +16 au-dessus du neutre
 
     // Note on: [0x9n, note, velocity]
-    output.send([0x93, note, velocity]); // 0x93 = Note On, channel 4
+    output.send([0x93, note, velocity], startTime); // 0x93 = Note On, channel 4
 
     // Note off after `duration` milliseconds
-    setTimeout(() => {
-        output.send([0x83, note, 0]); // 0x8n = Note Off
-    }, duration);
+    output.send([0x83, note, 0], startTime + duration); // 0x8n = Note Off
 }
 
 // Fonction pour convertir le nom de note en numéro MIDI
+// Un suffixe donne le rang de l'octave sur le clavier affiché : 'C' = 1re octave, 'C2' = 2e octave
 function noteNameToMidi(noteName: string, octave: number = 4): number {
     const noteMap: { [key: string]: number } = {
         'C': 0,
@@ -205,13 +231,15 @@ function noteNameToMidi(noteName: string, octave: number = 4): number {
         'B': 11
     };
 
-    const noteValue = noteMap[noteName.toUpperCase()];
+    const [, name, rank] = noteName.toUpperCase().match(/^([A-G]#?)(\d*)$/) ?? [];
+    const noteValue = noteMap[name];
     if (noteValue === undefined) {
         console.warn(`🎹 Note inconnue: ${noteName}`);
         return 60; // C4 par défaut
     }
 
-    return (octave + 1) * 12 + noteValue;
+    const octaveOffset = rank ? Number(rank) - 1 : 0;
+    return (octave + octaveOffset + 1) * 12 + noteValue;
 }
 
 export function playSequence(notes: any[], noteDuration: number = 500, tempo: number = 50) {
@@ -223,14 +251,15 @@ export function playSequence(notes: any[], noteDuration: number = 500, tempo: nu
         outputAvailable: !!output
     });
 
-    let currentTime = 0;
+    if (!output)
+        return;
+
+    let currentTime = performance.now();
 
     notes.forEach((note) => {
         const velocity = note.velocity || 127; // Support both cases with default
 
-        setTimeout(() => {
-            playNote(note.key, velocity, noteDuration);
-        }, currentTime);
+        playNote(note.key, velocity, noteDuration, currentTime);
 
         currentTime += noteDuration + tempo;
     });

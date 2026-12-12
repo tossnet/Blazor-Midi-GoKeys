@@ -15,7 +15,7 @@ public partial class GKTextBox : GKComponentBase
     [Parameter] 
     public EventCallback<string> ValueChanged { get; set; }
 
-    private async Task OnValueSet(string newValue)
+    private async Task OnValueSet(string? newValue)
     {
         await ValueChanged.InvokeAsync(newValue);
     }

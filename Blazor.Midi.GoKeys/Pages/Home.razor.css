@@ -27,6 +27,7 @@
     background-repeat: no-repeat;
     vertical-align: middle;
     margin-bottom: -10px;
+    filter: var(--theme-icon-filter);
 }
 
 

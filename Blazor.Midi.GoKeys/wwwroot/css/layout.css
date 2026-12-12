@@ -6,7 +6,7 @@
 
 .item {
     width: 150px; /* ou flex-basis: 150px; */
-    height: 100px;
+    /*height: 100px;*/
     justify-content: flex-end;
 }
 
@@ -41,12 +41,12 @@ main ::-webkit-scrollbar {
 }
 
 main ::-webkit-scrollbar-track {
-    background: #54607f;
+    background: var(--theme-scroll-track);
     border-radius: 4px;
 }
 
     main ::-webkit-scrollbar-thumb {
-        background: #3f4960;
+        background: var(--theme-scroll-thumb);
         border-radius: 4px;
     }
 
@@ -119,6 +119,12 @@ main ::-webkit-scrollbar-track {
 
     .row-4 .box-9 {
         flex: 1;
+    }
+
+    /* The lists scroll in the remaining height */
+    .row-4:has(.presets-panel) {
+        flex: 1;
+        min-height: 0;
     }
 
 /* Alignement horizontal */
@@ -239,6 +245,10 @@ main ::-webkit-scrollbar-track {
     .row-4 {
         height: auto;
     }
+
+        .row-4:has(.presets-panel) {
+            flex: none;
+        }
 
         .row-4 .box-9 {
             min-height: 150px;

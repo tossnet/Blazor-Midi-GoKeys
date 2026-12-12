@@ -8,11 +8,14 @@ public partial class Home : IDisposable
 {
     [Inject] private IJSInProcessRuntime js { get; set; } = default!;
     [Inject] private IToneService ToneService { get; set; } = default!;
+    [Inject] private IAppConfigService ConfigService { get; set; } = default!;
+    [Inject] private IToneListService ToneListService { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
 
     private IJSInProcessObjectReference? JsModule { get; set; } = default!;
 
     private bool _isConnected = false;
+    private bool _isDemo = false;
     private string? _connectionStatus = "Disconnect";
     private string? _mainContent = @"V-001 Electro Pop<br /><br /><span class='lcd-tall'>Concert Piano</span><br /><span class='lcd-small'>PR--- No style</span>";
     private DotNetObjectReference<Home>? _dotNetRef;
@@ -22,8 +25,7 @@ public partial class Home : IDisposable
     private Tone? _selectedtone;
     private ComponentMetadata? _selectedComponent;
     private ComponentMetadata? _selectedBottomComponent;
-    private int _activePanelIndex;
-    private Note _midiNote;
+    private Note? _midiNote;
 
     /// <summary />
     private Dictionary<string, ComponentMetadata> Components => new()
@@ -33,14 +35,15 @@ public partial class Home : IDisposable
             Type = typeof(TonesPanel),
             Parameters = {
                         [nameof(TonesPanel.Categories)] = _categories,
-                        [nameof(TonesPanel.OnToneClickCallback)] = EventCallback.Factory.Create<Tone>(this, OnToneClick)
+                        [nameof(TonesPanel.OnToneClickCallback)] = EventCallback.Factory.Create<Tone>(this, OnToneClick),
+                        [nameof(TonesPanel.OnToneAddCallback)] = EventCallback.Factory.Create<Tone>(this, OnToneAdd)
                      }
         },
         [nameof(TrackerPanel)] = new ComponentMetadata()
         {
             Type = typeof(TrackerPanel),
             Parameters = {
-                        [nameof(TrackerPanel.MidiNote)] = _midiNote,
+                        [nameof(TrackerPanel.MidiNote)] = _midiNote!, // null until a first note is received
                         [nameof(TrackerPanel.RawMidiKeys)] = _rawMidiKeys,
                         [nameof(TrackerPanel.PlayCallback)] = EventCallback.Factory.Create<List<Note>>(this, OnClickPlay)
                      }
@@ -60,11 +63,16 @@ public partial class Home : IDisposable
         [nameof(PresetsPanel)] = new ComponentMetadata()
         {
             Type = typeof(PresetsPanel),
+            Parameters = {
+                        [nameof(PresetsPanel.OnToneClickCallback)] = EventCallback.Factory.Create<Tone>(this, OnListToneClick)
+                     }
         }
     };
 
     protected override async Task OnInitializedAsync()
     {
+        ConfigService.Load();
+
         // Dont forget that the 'Web MIDI API' is asynchronous
         JsModule ??= await js.InvokeAsync<IJSInProcessObjectReference>("import", "./Pages/Home.razor.js");
 
@@ -91,20 +99,55 @@ public partial class Home : IDisposable
     {
         if (_isConnected)
         {
-            _isConnected = await JsModule.InvokeAsync<bool>("disconnectMIDI");
+            await DisconnectAsync();
         }
         else
         {
-            _isConnected = await JsModule.InvokeAsync<bool>("connectMIDI");
+            await ConnectAsync();
+        }
+    }
+
+    /// <summary>
+    /// Demo mode: use the app with a simulated keyboard.
+    /// </summary>
+    private async Task DemoClick()
+    {
+        var startDemo = !_isDemo;
+
+        // Even when not connected: a failed connection leaves the MIDI access open
+        await DisconnectAsync();
+
+        if (!startDemo || _isConnected)
+        {
+            return;
         }
 
-        _connectionStatus = _isConnected ? "Donnected" : "Disconnect";
+        _isDemo = _isConnected = await JsModule!.InvokeAsync<bool>("connectSimulatedMIDI");
+        _connectionStatus = "DEMO (no keyboard)";
+    }
+
+    /// <summary />
+    private async Task ConnectAsync()
+    {
+        _isConnected = await JsModule!.InvokeAsync<bool>("connectMIDI");
+        _connectionStatus = _isConnected ? "Connected" : "Disconnect";
+    }
+
+    /// <summary />
+    private async Task DisconnectAsync()
+    {
+        _isConnected = await JsModule!.InvokeAsync<bool>("disconnectMIDI");
+        _isDemo = false;
+        _connectionStatus = _isConnected ? "Connected" : "Disconnect";
     }
 
     /// <summary />
     [JSInvokable]
     public void OnMidiStateChanged(string state, string portName)
     {
+        // Late event from the real keyboard
+        if (_isDemo) return;
+
         _connectionStatus = $"{portName}: {state}";
         _isConnected = state == "connected";
         InvokeAsync(StateHasChanged);
@@ -133,37 +176,68 @@ public partial class Home : IDisposable
     private void SelectPanel(ComponentMetadata component)
     {
         _selectedComponent = component;
-        _activePanelIndex = GetActiveMenuIndex();
     }
 
     private void SelectBottomPanel(ComponentMetadata component)
     {
         _selectedBottomComponent = component;
     }
-    /// <summary>
-    /// Get index for the LCD Menu according the ComponentMetadata
-    /// </summary>
-    private int GetActiveMenuIndex()
-    {
-        if (_selectedComponent == null)
-            return -1;
 
-        return _selectedComponent.Type.Name switch
+    /// <summary />
+    private bool IsPresetsPanelOpen => _selectedBottomComponent?.Type == typeof(PresetsPanel);
+
+    /// <summary>
+    /// The tone lists take the place of the piano
+    /// </summary>
+    private void TogglePresetsPanel()
+    {
+        SelectBottomPanel(BottomComponents[IsPresetsPanelOpen ? nameof(KeyboardPanel) : nameof(PresetsPanel)]);
+    }
+
+    /// <summary>
+    /// Get indexes for the LCD Menu according to the displayed panels
+    /// </summary>
+    private List<int> GetActiveMenuIndexes()
+    {
+        List<int> indexes = [];
+
+        switch (_selectedComponent?.Type.Name)
         {
-            nameof(TonesPanel) => 0, 
-            nameof(TrackerPanel) => 1,
-            "ListPanel" => 2,
-            nameof(SettingsPanel) => 3,
-            _ => -1
-        };
+            case nameof(TonesPanel): indexes.Add(0); break;
+            case nameof(TrackerPanel): indexes.Add(1); break;
+            case nameof(SettingsPanel): indexes.Add(3); break;
+        }
+
+        if (IsPresetsPanelOpen) indexes.Add(2);
+
+        return indexes;
     }
 
     /// <summary />
-    private void OnToneClick(Tone tone)
+    private void OnToneClick(Tone tone) => SelectTone(tone, playPreview: true);
+
+    /// <summary>
+    /// The lists are used while playing: change the tone silently
+    /// </summary>
+    private void OnListToneClick(Tone tone) => SelectTone(tone, playPreview: false);
+
+    /// <summary />
+    private void OnToneAdd(Tone tone)
+    {
+        ToneListService.AddTone(tone.Num!);
+
+        if (!IsPresetsPanelOpen)
+        {
+            TogglePresetsPanel();
+        }
+    }
+
+    /// <summary />
+    private void SelectTone(Tone tone, bool playPreview)
     {
         _selectedtone = tone;
 
-        JsModule?.InvokeVoid("sendProgramChange", 4, tone.MSB, tone.LSB, tone.PC);
+        JsModule?.InvokeVoid("sendProgramChange", 4, tone.MSB, tone.LSB, tone.PC, playPreview);
         UpdateMainContent();
     }
 

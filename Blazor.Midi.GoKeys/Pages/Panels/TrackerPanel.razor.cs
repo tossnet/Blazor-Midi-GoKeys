@@ -6,7 +6,7 @@ public partial class TrackerPanel
 {
     /// <summary />
     [Parameter]
-    public Note MidiNote { get; set; }
+    public Note? MidiNote { get; set; }
 
     /// <summary />
     [Parameter]
@@ -16,7 +16,10 @@ public partial class TrackerPanel
     [Parameter]
     public EventCallback<List<Note>> PlayCallback { get; set; }
 
-    public List<string>? Pattern { get; set; } = new();
+    public List<string> Pattern { get; set; } = new();
+
+    private bool _isInitialized;
+    private Note? _lastMidiNote;
 
     /// <summary />
     public override async Task SetParametersAsync(ParameterView parameters)
@@ -25,18 +28,29 @@ public partial class TrackerPanel
 
         RawMidiKeys ??= new List<Note>();
 
-        if (parameters.TryGetValue<Note>(nameof(MidiNote), out Note? newMidiNote) && newMidiNote != null)
+        if (!_isInitialized)
         {
-
-            RawMidiKeys?.Add(newMidiNote);
-
-            var note = GetNoteName(newMidiNote.Key);
-            Console.WriteLine($" Key: {newMidiNote.Key} {newMidiNote.Velocity} note: {note}");
-
-            var velocity = GetVelocity(newMidiNote.Velocity);
-            Pattern?.Add($"{note} --{velocity}");
+            // Panel (re)opened: show the notes already recorded, MidiNote is an old one
+            _isInitialized = true;
+            _lastMidiNote = MidiNote;
+            Pattern.AddRange(RawMidiKeys.Select(FormatNote));
+            return;
         }
+
+        // Parameters are also set on each parent render: each received note is a new instance, record it only once
+        if (MidiNote is null || ReferenceEquals(MidiNote, _lastMidiNote))
+        {
+            return;
+        }
+
+        _lastMidiNote = MidiNote;
+        RawMidiKeys.Add(MidiNote);
+        Pattern.Add(FormatNote(MidiNote));
+        Console.WriteLine($" Key: {MidiNote.Key} {MidiNote.Velocity} note: {GetNoteName(MidiNote.Key)}");
     }
+
+    /// <summary />
+    private string FormatNote(Note note) => $"{GetNoteName(note.Key)} --{GetVelocity(note.Velocity)}";
 
     /// <summary />
     public string GetNoteName(int key)
@@ -67,7 +81,7 @@ public partial class TrackerPanel
     private void OnClickNew()
     {
         RawMidiKeys?.Clear();
-        Pattern?.Clear();
+        Pattern.Clear();
     }
 
     private async Task OnClickPlay()

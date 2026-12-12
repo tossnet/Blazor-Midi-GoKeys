@@ -62,7 +62,16 @@
 		<ul class="list-tones">
 			@foreach (var tone in selectedTones)
 			{
-				<li @onclick="() => OnToneClick(tone)">@tone.Num - @tone.Name</li>
+				<li @onclick="() => OnToneClick(tone)">
+					<span>@tone.Num - @tone.Name</span>
+					@if (ToneListService.Selected is ToneList list)
+					{
+						<button class="add-tone"
+								title="@($"Add to '{list.Name}'")"
+								@onclick="() => OnToneAddCallback.InvokeAsync(tone)"
+								@onclick:stopPropagation>+</button>
+					}
+				</li>
 			}
 		</ul>
 	}

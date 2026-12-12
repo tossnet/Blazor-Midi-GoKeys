@@ -2,10 +2,57 @@
 
 
 
+/* Colors of the Go:Keys. The active one is the data-theme attribute of <html> */
+:root,
+[data-theme="blue"] {
+    --theme-background: #31384B;
+    --theme-text: #ffffff;
+    --theme-error: #ff9a9a;
+    --theme-icon-filter: none;
+    --theme-scroll-track: #54607f;
+    --theme-scroll-thumb: #3f4960;
+}
+
+[data-theme="cyan"] {
+    --theme-background: #59B0B7;
+    --theme-text: #1b1b1b;
+    --theme-error: #6b0000;
+    --theme-icon-filter: brightness(0);
+    --theme-scroll-track: #86c8cd;
+    --theme-scroll-thumb: #3d8a91;
+}
+
+[data-theme="black"] {
+    --theme-background: #3B3B3B;
+    --theme-text: #ffffff;
+    --theme-error: #ff9a9a;
+    --theme-icon-filter: none;
+    --theme-scroll-track: #636363;
+    --theme-scroll-thumb: #4a4a4a;
+}
+
+[data-theme="red"] {
+    --theme-background: #973C4D;
+    --theme-text: #ffffff;
+    --theme-error: #ffd0d0;
+    --theme-icon-filter: none;
+    --theme-scroll-track: #b56576;
+    --theme-scroll-thumb: #7a2c3c;
+}
+
+[data-theme="white"] {
+    --theme-background: #F2EEED;
+    --theme-text: #1b1b1b;
+    --theme-error: #b00020;
+    --theme-icon-filter: brightness(0);
+    --theme-scroll-track: #d5d0ce;
+    --theme-scroll-thumb: #a8a2a0;
+}
+
 html, body {
     font-family: 'Blinker', sans-serif, Helvetica, Arial;
-    background-color: #31384B;
-    color: #ffffff;
+    background-color: var(--theme-background);
+    color: var(--theme-text);
 }
 
 h1:focus {
@@ -188,7 +235,7 @@ h1:focus {
     text-align: center;
     font-family: Arial, sans-serif;
     font-size: 14px;
-    color: #FFFFFF;
+    color: var(--theme-text);
     inset: calc(27vh + 3.25rem) 0 auto 0.2rem;
 }
 

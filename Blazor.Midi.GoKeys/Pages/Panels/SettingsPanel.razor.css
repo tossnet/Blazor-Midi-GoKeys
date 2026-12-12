@@ -1,0 +1,39 @@
+.theme-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 8px 0 16px;
+    list-style-type: none;
+}
+
+    /* The ring is on the parent: the swatch has its own theme */
+    .theme-list li {
+        display: flex;
+        padding: 3px;
+        border: 2px solid transparent;
+        border-radius: 50%;
+    }
+
+        .theme-list li.selected {
+            border-color: var(--theme-text);
+        }
+
+.theme-swatch {
+    width: 36px;
+    height: 36px;
+    background-color: var(--theme-background);
+    border: 1px solid #808080;
+    border-radius: 50%;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.settings-buttons {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 10px;
+}
+
+.settings-error {
+    color: var(--theme-error);
+}

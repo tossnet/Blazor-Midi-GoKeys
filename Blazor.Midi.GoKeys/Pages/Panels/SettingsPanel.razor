@@ -1,9 +1,55 @@
-﻿@namespace Blazor.Midi.GoKeys.Pages
+@namespace Blazor.Midi.GoKeys.Pages
 
-<div class="box box-1">
-	<h3>Settings Panel</h3>
+<div class="box box-8">
+	<h3>Color</h3>
+	<ul class="theme-list">
+		@foreach (var (id, name) in Themes)
+		{
+			<li class="@(id == CurrentTheme ? "selected" : null)">
+				<button class="theme-swatch"
+						data-theme="@id"
+						title="@name"
+						aria-label="@name"
+						aria-pressed="@(id == CurrentTheme ? "true" : "false")"
+						@onclick="() => SelectTheme(id)"></button>
+			</li>
+		}
+	</ul>
+
+	<h3>Configuration</h3>
+	<p>
+		Your color and your tone lists (@ConfigService.Config.ToneLists.Count) are saved in this browser only.
+		Download them to keep a backup, or to load them on another device.
+	</p>
+
+	<div class="settings-buttons">
+		<GKButton Caption="download"
+				  title="Download the configuration file"
+				  Disabled="@(_jsModule is null)"
+				  OnClick="Download" />
+		<GKButton Caption="load"
+				  title="Load a configuration file"
+				  Disabled="@(_jsModule is null)"
+				  OnClick="OpenFilePicker" />
+	</div>
+
+	@* New input after each file: otherwise choosing the same file again does nothing *@
+	<InputFile @key="_inputKey"
+			   id="@InputId"
+			   accept=".json,application/json"
+			   hidden
+			   OnChange="OnFileSelectedAsync" />
+
+	@if (ConfigService.StorageError is string storageError)
+	{
+		<p class="settings-error" role="alert">@storageError</p>
+	}
+	@if (_error is not null)
+	{
+		<p class="settings-error" role="alert">@_error</p>
+	}
+	@if (_message is not null)
+	{
+		<p role="status">@_message</p>
+	}
 </div>
-
-@code {
-
-}

@@ -4,16 +4,23 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Blazor.Midi.GoKeys</title>
+    <title>Roland GO:KEYS 3/5 Web MIDI App: Tones, Recording, Keyboard</title>
     <base href="/" />
 
-    <meta property="og:title" content="Blazor Midi GoKeys" />
-    <meta name="Description" content="Blazor application that uses the Web MIDI API to connect to the Roland GoKeys piano" />
-    <meta property="og:description" content="Blazor application that uses the Web MIDI API to connect to the Roland GoKeys piano" />
+    <meta property="og:title" content="Roland GO:KEYS 3/5 Web MIDI App" />
+    <meta name="description" content="Free web app for the Roland GO:KEYS 3/5: browse 1,200+ tones, capture and replay notes, play from an on-screen keyboard. No install." />
+    <meta property="og:description" content="Free web app for the Roland GO:KEYS 3/5: browse 1,200+ tones, capture and replay notes, play from an on-screen keyboard. No install." />
     <meta property="og:image" content="https://tossnet.github.io/Blazor-Midi-GoKeys/thumbnail.jpg" />
 
     <link rel="preload" id="webassembly" />
     <link rel="icon" type="image/png" href="favicon.png" />
+    <script>
+        // Apply the saved theme before the first display. Same key as StorageKey in AppConfigService.cs
+        try {
+            const theme = JSON.parse(localStorage.getItem('Blazor-Midi-GoKeys.config'))?.theme;
+            if (theme) document.documentElement.setAttribute('data-theme', theme);
+        } catch { /* default theme */ }
+    </script>
     <link rel="stylesheet" href="css/app.css" />
     <link rel="stylesheet" href="css/layout.css" />
     <link rel="stylesheet" href="css/midi-gokeys.css" />

@@ -1,4 +1,80 @@
-﻿@namespace Blazor.Midi.GoKeys.Pages
+@namespace Blazor.Midi.GoKeys.Pages
 
-<h3>PresetsPanel</h3>
+<div class="box box-9 presets-panel">
+	<div class="presets-controls">
+		@if (ToneListService.Selected is ToneList selected)
+		{
+			<select class="list-select"
+					aria-label="Tone list"
+					value="@selected.Name"
+					@onchange="OnListChanged">
+				@foreach (var list in ToneListService.Lists)
+				{
+					<option @key="list" value="@list.Name">@list.Name</option>
+				}
+			</select>
+		}
+		<div class="presets-buttons">
+			<GKButton Caption="prev"
+					  title="Previous tone"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(FindTone(-1) is null)"
+					  OnClick="@(() => GoToAsync(FindTone(-1)))" />
+			<GKButton Caption="next"
+					  title="Next tone"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(FindTone(1) is null)"
+					  OnClick="@(() => GoToAsync(FindTone(1)))" />
+			<GKButton Caption="new"
+					  title="New list"
+					  Appearance="Appearance.Extended"
+					  OnClick="CreateList" />
+			<GKButton Caption="rename"
+					  title="Rename the list"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(ToneListService.Selected is null)"
+					  OnClick="RenameList" />
+			<GKButton Caption="delete"
+					  title="Delete the list"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(ToneListService.Selected is null)"
+					  OnClick="DeleteList" />
+		</div>
+	</div>
 
+	<div class="presets-content">
+		@if (ToneListService.Selected is not ToneList current)
+		{
+			<p>Press "new" to create your first list of tones.</p>
+		}
+		else if (current.Tones.Count == 0)
+		{
+			<p>This list is empty: press f1, then "+" next to a tone to add it.</p>
+		}
+		else
+		{
+			<ol class="preset-tones">
+				@for (var i = 0; i < current.Tones.Count; i++)
+				{
+					var index = i;
+					var num = current.Tones[index];
+					var tone = ToneService.GetToneByNum(num);
+
+					<li class="@(index == ToneListService.CurrentIndex ? "current" : null)">
+						<button class="tone-name"
+								disabled="@(tone is null)"
+								@onclick="() => GoToAsync(index)">@(index + 1). @(tone?.Name ?? $"{num} (unknown)")</button>
+						<button title="Move up"
+								disabled="@(index == 0)"
+								@onclick="() => ToneListService.MoveTone(index, -1)">▲</button>
+						<button title="Move down"
+								disabled="@(index == current.Tones.Count - 1)"
+								@onclick="() => ToneListService.MoveTone(index, 1)">▼</button>
+						<button title="Remove from the list"
+								@onclick="() => ToneListService.RemoveToneAt(index)">×</button>
+					</li>
+				}
+			</ol>
+		}
+	</div>
+</div>

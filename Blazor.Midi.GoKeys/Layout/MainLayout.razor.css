@@ -1,4 +1,5 @@
 .github-mark {
     height: 24px;
     display: inline-block;
+    filter: var(--theme-icon-filter);
 }

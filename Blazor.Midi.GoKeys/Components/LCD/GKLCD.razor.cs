@@ -13,10 +13,10 @@ public partial class GKLCD : GKComponentBase
     public string? MainContent { get; set; }
 
     /// <summary>
-    /// Index of the actif menu (0: TONES, 1: TRACKER, 2: LIST, 3: SETTING)
+    /// Indexes of the active menus (0: TONES, 1: TRACKER, 2: PRESETS, 3: SETTING)
     /// </summary>
     [Parameter]
-    public int ActiveMenuIndex { get; set; } = -1;
+    public IReadOnlyList<int> ActiveMenuIndexes { get; set; } = [];
 
     private string? GetClassDisabled()
     {
@@ -30,6 +30,6 @@ public partial class GKLCD : GKComponentBase
 
     private string? GetActiveClass(int menuIndex)
     {
-        return ActiveMenuIndex == menuIndex ? "active" : null;
+        return ActiveMenuIndexes.Contains(menuIndex) ? "active" : null;
     }
 }
