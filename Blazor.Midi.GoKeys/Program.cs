@@ -15,5 +15,7 @@ builder.Services.AddSingleton(serviceProvider => (IJSInProcessRuntime)servicePro
 builder.Services.AddScoped<IToneService, ToneService>();
 builder.Services.AddScoped<IAppConfigService, AppConfigService>();
 builder.Services.AddScoped<IToneListService, ToneListService>();
+builder.Services.AddScoped<IPatternService, PatternService>();
+builder.Services.AddScoped<IPatternTransportService, PatternTransportService>();
 
 await builder.Build().RunAsync();

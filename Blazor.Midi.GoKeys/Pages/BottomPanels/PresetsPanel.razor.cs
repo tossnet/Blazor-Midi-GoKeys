@@ -69,10 +69,10 @@ public partial class PresetsPanel : IDisposable
     }
 
     /// <summary />
-    private void CreateList() => AskName("Name of the new list:", string.Empty, ToneListService.Create);
+    private void CreateList() => js.AskName("Name of the new list:", string.Empty, ToneListService.Create);
 
     /// <summary />
-    private void RenameList() => AskName("New name of the list:", ToneListService.Selected!.Name, ToneListService.Rename);
+    private void RenameList() => js.AskName("New name of the list:", ToneListService.Selected!.Name, ToneListService.Rename);
 
     /// <summary />
     private void DeleteList()
@@ -81,24 +81,6 @@ public partial class PresetsPanel : IDisposable
         {
             ToneListService.Delete();
         }
-    }
-
-    /// <summary>
-    /// Asks again until the name is accepted, or the user cancels.
-    /// </summary>
-    private void AskName(string message, string name, Func<string, string?> apply)
-    {
-        string? error = null;
-
-        do
-        {
-            var answer = js.Invoke<string?>("prompt", error is null ? message : $"{error}\n{message}", name);
-            if (answer is null) return;
-
-            name = answer;
-            error = apply(name);
-        }
-        while (error is not null);
     }
 
     /// <summary />

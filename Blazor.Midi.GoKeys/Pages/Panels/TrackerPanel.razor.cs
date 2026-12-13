@@ -1,56 +1,164 @@
+using Blazor.Midi.GoKeys.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 
 namespace Blazor.Midi.GoKeys.Pages;
 
-public partial class TrackerPanel
+public partial class TrackerPanel : IDisposable
 {
-    /// <summary />
+    private const string EmptyCell = "--- ---";
+
+    [Inject] private IJSInProcessRuntime js { get; set; } = default!;
+    [Inject] private IAppConfigService ConfigService { get; set; } = default!;
+    [Inject] private IToneService ToneService { get; set; } = default!;
+    [Inject] private IPatternService PatternService { get; set; } = default!;
+    [Inject] private IPatternTransportService Transport { get; set; } = default!;
+
+    /// <summary>
+    /// Gives the tone in use. A function: the parameters of the panel are only set when it is opened.
+    /// </summary>
     [Parameter]
-    public Note? MidiNote { get; set; }
+    public Func<Tone?>? GetCurrentTone { get; set; }
 
-    /// <summary />
+    /// <summary>
+    /// Selects the tone of the pattern, before playing it
+    /// </summary>
     [Parameter]
-    public List<Note> RawMidiKeys { get; set; } = new();
+    public EventCallback<Tone> OnToneRecallCallback { get; set; }
+
+    private bool IsRunning => Transport.State != TransportState.Stopped;
+
+    private int _bpmKey;
+    private int? _scrolledRow;
+    private bool _isStartRefused;
 
     /// <summary />
-    [Parameter]
-    public EventCallback<List<Note>> PlayCallback { get; set; }
-
-    public List<string> Pattern { get; set; } = new();
-
-    private bool _isInitialized;
-    private Note? _lastMidiNote;
-
-    /// <summary />
-    public override async Task SetParametersAsync(ParameterView parameters)
+    protected override void OnInitialized()
     {
-        await base.SetParametersAsync(parameters);
-
-        RawMidiKeys ??= new List<Note>();
-
-        if (!_isInitialized)
-        {
-            // Panel (re)opened: show the notes already recorded, MidiNote is an old one
-            _isInitialized = true;
-            _lastMidiNote = MidiNote;
-            Pattern.AddRange(RawMidiKeys.Select(FormatNote));
-            return;
-        }
-
-        // Parameters are also set on each parent render: each received note is a new instance, record it only once
-        if (MidiNote is null || ReferenceEquals(MidiNote, _lastMidiNote))
-        {
-            return;
-        }
-
-        _lastMidiNote = MidiNote;
-        RawMidiKeys.Add(MidiNote);
-        Pattern.Add(FormatNote(MidiNote));
-        Console.WriteLine($" Key: {MidiNote.Key} {MidiNote.Velocity} note: {GetNoteName(MidiNote.Key)}");
+        ConfigService.Changed += StateHasChanged;
+        Transport.Changed += StateHasChanged;
     }
 
     /// <summary />
-    private string FormatNote(Note note) => $"{GetNoteName(note.Key)} --{GetVelocity(note.Velocity)}";
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (Transport.Row == _scrolledRow) return;
+
+        _scrolledRow = Transport.Row;
+
+        if (_scrolledRow >= 0)
+        {
+            using var item = js.Invoke<IJSInProcessObjectReference>("document.querySelector", ".channel-list .current");
+            item.InvokeVoid("scrollIntoView", new { block = "nearest" });
+        }
+    }
+
+    /// <summary />
+    private async Task RecordAsync()
+    {
+        if (PatternService.Selected is { Notes.Count: > 0 } pattern
+            && !js.Invoke<bool>("confirm", $"Replace the notes of the pattern '{pattern.Name}'?"))
+        {
+            return;
+        }
+
+        _isStartRefused = !await Transport.RecordAsync(GetCurrentTone?.Invoke());
+    }
+
+    /// <summary />
+    private async Task PlayOrStopAsync()
+    {
+        if (IsRunning)
+        {
+            Transport.Stop();
+            return;
+        }
+
+        if (PatternService.Selected?.ToneNum is string num && ToneService.GetToneByNum(num) is Tone tone)
+        {
+            await OnToneRecallCallback.InvokeAsync(tone);
+        }
+
+        _isStartRefused = !await Transport.PlayAsync();
+    }
+
+    /// <summary />
+    private void OnPatternChanged(ChangeEventArgs e) => PatternService.Select(e.Value?.ToString() ?? string.Empty);
+
+    /// <summary />
+    private void OnBpmChanged(ChangeEventArgs e)
+    {
+        _bpmKey++;
+
+        if (int.TryParse(e.Value?.ToString(), out var bpm))
+        {
+            PatternService.SetBpm(bpm);
+        }
+    }
+
+    /// <summary />
+    private void CreatePattern() => js.AskName("Name of the new pattern:", string.Empty, PatternService.Create);
+
+    /// <summary />
+    private void RenamePattern() => js.AskName("New name of the pattern:", PatternService.Selected!.Name, PatternService.Rename);
+
+    /// <summary />
+    private void DeletePattern()
+    {
+        if (js.Invoke<bool>("confirm", $"Delete the pattern '{PatternService.Selected!.Name}'?"))
+        {
+            PatternService.Delete();
+        }
+    }
+
+    /// <summary />
+    private string? GetMessage()
+    {
+        if (Transport.State == TransportState.Recording)
+        {
+            return Transport.Row switch
+            {
+                null => "Get ready...",
+                // Count-in: 4, 3, 2, 1
+                < 0 => $"Get ready: {(Pattern.RowsPerBeat - 1 - Transport.Row) / Pattern.RowsPerBeat}",
+                _ => "Recording..."
+            };
+        }
+
+        if (_isStartRefused) return "Connect the keyboard first, or press \"demo\".";
+        if (ConfigService.StorageError is not null) return ConfigService.StorageError;
+
+        return Transport.Notes.Count == 0 ? "Press \"record\", then play after the count-in." : null;
+    }
+
+    /// <summary>
+    /// One line per row, with as many columns as the biggest chord
+    /// </summary>
+    private IEnumerable<(int Row, string Text)> GetLines()
+    {
+        var notes = Transport.Notes.ToLookup(n => n.Row);
+        var columns = notes.Select(g => g.Count()).Append(1).Max();
+
+        for (var row = 0; row < Pattern.RowCount; row++)
+        {
+            var cells = notes[row]
+                .OrderBy(n => n.Key)
+                .Select(FormatNote)
+                .Concat(Enumerable.Repeat(EmptyCell, columns))
+                .Take(columns);
+
+            yield return (row, $"{row:00} | {string.Join(" | ", cells)}");
+        }
+    }
+
+    /// <summary />
+    private string? GetRowClass(int row)
+        => row == Transport.Row ? "current"
+         : row % Pattern.RowsPerBeat == 0 ? "beat"
+         : null;
+
+    /// <summary />
+    private string FormatNote(PatternNote note) => $"{GetNoteName(note.Key)} {GetVelocity(note.Velocity)}";
 
     /// <summary />
     public string GetNoteName(int key)
@@ -78,14 +186,10 @@ public partial class TrackerPanel
         return $"C{velocity:X2}";
     }
 
-    private void OnClickNew()
+    /// <summary />
+    public void Dispose()
     {
-        RawMidiKeys?.Clear();
-        Pattern.Clear();
-    }
-
-    private async Task OnClickPlay()
-    {
-        await PlayCallback.InvokeAsync(RawMidiKeys);
+        ConfigService.Changed -= StateHasChanged;
+        Transport.Changed -= StateHasChanged;
     }
 }

@@ -21,11 +21,9 @@ public partial class Home : IDisposable
     private DotNetObjectReference<Home>? _dotNetRef;
     private List<string> _categories = new();
     private List<Tone> _selectedTones = new();
-    public List<Note> _rawMidiKeys = new();
     private Tone? _selectedtone;
     private ComponentMetadata? _selectedComponent;
     private ComponentMetadata? _selectedBottomComponent;
-    private Note? _midiNote;
 
     /// <summary />
     private Dictionary<string, ComponentMetadata> Components => new()
@@ -43,9 +41,8 @@ public partial class Home : IDisposable
         {
             Type = typeof(TrackerPanel),
             Parameters = {
-                        [nameof(TrackerPanel.MidiNote)] = _midiNote!, // null until a first note is received
-                        [nameof(TrackerPanel.RawMidiKeys)] = _rawMidiKeys,
-                        [nameof(TrackerPanel.PlayCallback)] = EventCallback.Factory.Create<List<Note>>(this, OnClickPlay)
+                        [nameof(TrackerPanel.GetCurrentTone)] = () => _selectedtone,
+                        [nameof(TrackerPanel.OnToneRecallCallback)] = EventCallback.Factory.Create<Tone>(this, OnListToneClick)
                      }
         },
         [nameof(SettingsPanel)] = new ComponentMetadata()
@@ -154,25 +151,6 @@ public partial class Home : IDisposable
     }
 
     /// <summary />
-    [JSInvokable]
-    public void OnMidiKeyPress(int key, int velocity)
-    {
-        _midiNote= new Note
-        {
-            Key = key,
-            Velocity = velocity
-        };
-
-        //TODO test => if (_selectedComponent?.Type == typeof(TrackerPanel))
-        if (_selectedComponent?.Type.Name == nameof(TrackerPanel))
-        {
-            _selectedComponent.Parameters[nameof(TrackerPanel.MidiNote)] = _midiNote;
-        }
-        
-        InvokeAsync(StateHasChanged);
-    }
-
-    /// <summary />
     private void SelectPanel(ComponentMetadata component)
     {
         _selectedComponent = component;
@@ -217,7 +195,7 @@ public partial class Home : IDisposable
     private void OnToneClick(Tone tone) => SelectTone(tone, playPreview: true);
 
     /// <summary>
-    /// The lists are used while playing: change the tone silently
+    /// The lists and the patterns are used while playing: change the tone silently
     /// </summary>
     private void OnListToneClick(Tone tone) => SelectTone(tone, playPreview: false);
 
@@ -239,15 +217,6 @@ public partial class Home : IDisposable
 
         JsModule?.InvokeVoid("sendProgramChange", 4, tone.MSB, tone.LSB, tone.PC, playPreview);
         UpdateMainContent();
-    }
-
-    /// <summary />
-    private void OnClickPlay(List<Note> rawMidiKeys)
-    {
-        int tempo = 20;
-        int noteDuration = 500;
-
-        JsModule?.InvokeVoid("playSequence", rawMidiKeys, noteDuration, tempo);
     }
 
     /// <summary />

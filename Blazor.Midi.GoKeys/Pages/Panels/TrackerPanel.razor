@@ -1,24 +1,80 @@
-﻿@namespace Blazor.Midi.GoKeys.Pages
+@namespace Blazor.Midi.GoKeys.Pages
 
-<div class="box box-1">
-	<GKButton Caption="new"
-			  OnClick="OnClickNew" />
-	<GKButton Caption="play"
-			  OnClick="OnClickPlay" />
-	<GKButton Caption="record"
-			  ShowIndicator="true"
-			  IndicatorColor="IndicatorColor.Red"
-			  OnClick="OnClickPlay" />
+<div class="box tracker-controls">
+	@if (PatternService.Selected is Pattern selected)
+	{
+		<div class="tracker-pattern">
+			<select class="pattern-select"
+					aria-label="Pattern"
+					value="@selected.Name"
+					@onchange="OnPatternChanged">
+				@foreach (var pattern in PatternService.Patterns)
+				{
+					<option @key="pattern" value="@pattern.Name">@pattern.Name</option>
+				}
+			</select>
+			<label>
+				BPM
+				@* New input after each change: otherwise a value brought back into the range is not displayed *@
+				<input @key="_bpmKey"
+					   class="bpm-input"
+					   type="number"
+					   min="@Pattern.MinBpm"
+					   max="@Pattern.MaxBpm"
+					   value="@selected.Bpm"
+					   disabled="@IsRunning"
+					   @onchange="OnBpmChanged" />
+			</label>
+		</div>
+	}
+
+	<div class="tracker-buttons">
+		<GKButton Caption="record"
+				  ShowIndicator="true"
+				  IndicatorColor="IndicatorColor.Red"
+				  IsIndicatorOn="@(Transport.State == TransportState.Recording)"
+				  Disabled="@IsRunning"
+				  OnClick="RecordAsync" />
+		<GKButton Caption="@(IsRunning ? "stop" : "play")"
+				  ShowIndicator="true"
+				  IsIndicatorOn="@(Transport.State == TransportState.Playing)"
+				  Disabled="@(!IsRunning && Transport.Notes.Count == 0)"
+				  OnClick="PlayOrStopAsync" />
+		<GKButton Caption="loop"
+				  ShowIndicator="true"
+				  IsIndicatorOn="@Transport.IsLooping"
+				  OnClick="@(() => Transport.IsLooping = !Transport.IsLooping)" />
+	</div>
+
+	@* The dialogs of the browser would freeze the running pattern *@
+	<div class="tracker-buttons">
+		<GKButton Caption="new"
+				  title="New pattern"
+				  Appearance="Appearance.Extended"
+				  Disabled="@IsRunning"
+				  OnClick="CreatePattern" />
+		<GKButton Caption="rename"
+				  title="Rename the pattern"
+				  Appearance="Appearance.Extended"
+				  Disabled="@(IsRunning || PatternService.Selected is null)"
+				  OnClick="RenamePattern" />
+		<GKButton Caption="delete"
+				  title="Delete the pattern"
+				  Appearance="Appearance.Extended"
+				  Disabled="@(IsRunning || PatternService.Selected is null)"
+				  OnClick="DeletePattern" />
+	</div>
+
+	<p role="status">@GetMessage()</p>
 </div>
 
 <div class="box box-8">
-	<ul class="channel-list">
-		@if (Pattern.Any())
-		{
-			@foreach (var note in Pattern)
+	<div class="channel-screen">
+		<ol class="channel-list">
+			@foreach (var (row, text) in GetLines())
 			{
-				<li>@note</li>
+				<li @key="row" class="@GetRowClass(row)">@text</li>
 			}
-		}
-	</ul>
+		</ol>
+	</div>
 </div>

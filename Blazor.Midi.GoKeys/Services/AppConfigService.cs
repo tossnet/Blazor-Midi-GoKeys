@@ -94,7 +94,7 @@ public class AppConfigService(IJSInProcessRuntime js) : IAppConfigService
         if (config.Version > AppConfig.CurrentVersion)
             return "it comes from a more recent version of the app.";
 
-        if (config.Version < 1 || config.ToneLists is null)
+        if (config.Version < 1 || config.ToneLists is null || config.Patterns is null)
             return "this is not a valid configuration file.";
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -108,6 +108,27 @@ public class AppConfigService(IJSInProcessRuntime js) : IAppConfigService
                 return $"it contains several lists named '{list.Name}'.";
         }
 
+        names.Clear();
+        foreach (var pattern in config.Patterns)
+        {
+            if (pattern is null || string.IsNullOrWhiteSpace(pattern.Name)
+                || pattern.Bpm is < Pattern.MinBpm or > Pattern.MaxBpm
+                || pattern.Notes is null || !pattern.Notes.All(IsValid))
+                return "it contains an invalid pattern.";
+
+            pattern.Name = pattern.Name.Trim();
+            if (!names.Add(pattern.Name))
+                return $"it contains several patterns named '{pattern.Name}'.";
+        }
+
         return null;
     }
+
+    private static bool IsValid(PatternNote? note) => note is
+    {
+        Row: >= 0 and < Pattern.RowCount,
+        Key: >= 0 and <= 127,
+        Velocity: >= 1 and <= 127,
+        Length: >= 1 and <= Pattern.RowCount
+    };
 }

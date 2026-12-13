@@ -28,6 +28,16 @@ public class AppConfig
 
     [JsonRequired]
     public List<ToneList> ToneLists { get; set; } = [];
+
+    /// <summary>
+    /// Name of the active pattern
+    /// </summary>
+    public string? SelectedPattern { get; set; }
+
+    /// <summary>
+    /// Not required: the first configurations were saved without patterns.
+    /// </summary>
+    public List<Pattern> Patterns { get; set; } = [];
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]

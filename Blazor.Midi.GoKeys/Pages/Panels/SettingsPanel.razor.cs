@@ -8,7 +8,7 @@ namespace Blazor.Midi.GoKeys.Pages;
 public partial class SettingsPanel : IDisposable
 {
     private const string InputId = "config-file";
-    private const long MaxFileSize = 1024 * 1024;
+    private const long MaxFileSize = 5 * 1024 * 1024;
     private const string DefaultTheme = "blue";
 
     // The colors are in app.css
@@ -92,7 +92,8 @@ public partial class SettingsPanel : IDisposable
                 return;
             }
 
-            var question = $"Replace your color and your {ConfigService.Config.ToneLists.Count} list(s) with the color and the {config.ToneLists.Count} list(s) of '{e.File.Name}'?";
+            var question = $"Replace your color, your {ConfigService.Config.ToneLists.Count} list(s) and your {ConfigService.Config.Patterns.Count} pattern(s) "
+                + $"with the color, the {config.ToneLists.Count} list(s) and the {config.Patterns.Count} pattern(s) of '{e.File.Name}'?";
             if (js.Invoke<bool>("confirm", question))
             {
                 ConfigService.Replace(config);
