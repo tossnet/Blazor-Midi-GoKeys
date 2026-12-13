@@ -1,0 +1,243 @@
+# User guide: Roland GO:KEYS 3/5 web app
+
+This guide explains how to use [Midi Go:Keys](https://tossnet.github.io/Blazor-Midi-GoKeys/), a free web app for the Roland GO:KEYS 3 and GO:KEYS 5. With it you can choose tones, record and edit patterns, play your own samples and record the sound of your keyboard, all from your browser.
+
+**Contents**
+
+- [Before you start](#before-you-start)
+- [Connect your GO:KEYS](#connect-your-gokeys)
+- [Try it without a keyboard](#try-it-without-a-keyboard)
+- [The screen](#the-screen)
+- [Choose a tone (f1)](#choose-a-tone-f1)
+- [Record and edit patterns (f2)](#record-and-edit-patterns-f2)
+- [Keep your favorite tones in lists (f3)](#keep-your-favorite-tones-in-lists-f3)
+- [Record the sound of your keyboard (audio)](#record-the-sound-of-your-keyboard-audio)
+- [Play your own samples](#play-your-own-samples)
+- [Colors and backup (f4)](#colors-and-backup-f4)
+- [Troubleshooting](#troubleshooting)
+- [Known limits](#known-limits)
+
+## Before you start
+
+You need:
+
+- a Roland GO:KEYS 3 or GO:KEYS 5 (or none at all, with the [demo mode](#try-it-without-a-keyboard)),
+- a USB cable for the **USB COMPUTER** port of the keyboard (USB Type-C), or a Bluetooth MIDI connection,
+- a browser that can talk to MIDI instruments:
+
+| Browser | Works with a keyboard? |
+| --- | --- |
+| Chrome, Edge, Opera on a computer | Yes |
+| Chrome, Samsung Internet on Android | Yes |
+| Firefox on a computer (version 108 or later) | Yes, after you accept the add-on it offers to install |
+| Firefox on Android | No |
+| Safari on Mac, and any browser on iPhone or iPad | No |
+
+There is nothing to install and no account to create. Your settings, patterns and samples stay in your browser.
+
+## Connect your GO:KEYS
+
+1. Turn the keyboard on and connect it to your computer with the USB cable. For Bluetooth, pair it first in the settings of your computer or phone.
+2. Open [the app](https://tossnet.github.io/Blazor-Midi-GoKeys/).
+3. Press the power button, at the top left.
+4. The first time, the browser asks if the site may use your MIDI devices: accept.
+
+The name of the keyboard, followed by "connected", appears at the top of the LCD screen. Press the power button again to disconnect.
+
+USB is the simplest choice: it carries both the notes and the sound of the keyboard, which you need to [record the sound](#record-the-sound-of-your-keyboard-audio).
+
+## Try it without a keyboard
+
+Press **demo**, below the power button. The app behaves as if a GO:KEYS were connected, and the on-screen piano replaces its keys.
+
+You will not hear any GO:KEYS tone, because the sounds are made by the keyboard itself. The metronome and your [samples](#play-your-own-samples) are played by the computer, so you do hear them.
+
+Press **demo** again to leave the demo.
+
+## The screen
+
+![The app with its LCD screen, the f1 to f4 buttons, a pattern of 64 rows and the on-screen piano](images/tracker.png)
+
+| Button | What it does |
+| --- | --- |
+| Power | Connects or disconnects the keyboard |
+| **demo** | Starts or stops the demo mode |
+| **f1** (Tones) | Shows the tones of the GO:KEYS |
+| **f2** (Tracker) | Shows the patterns |
+| **f3** (Presets) | Shows your tone lists in place of the piano; press again to get the piano back |
+| **f4** (Setting) | Colors and backup |
+| **audio** | Records the sound of the keyboard and manages your samples |
+
+You can play the on-screen piano with the mouse or with your fingers on a touch screen.
+
+## Choose a tone (f1)
+
+![List of piano tones, with a search box and buttons for the most common categories](images/tones.png)
+
+There are more than 1,200 tones. To find one:
+
+- type a part of its name in the search box,
+- or press a category button, such as **piano**, **strings** or **drums**,
+- or choose one of all the categories in the list below the buttons.
+
+Click a tone to select it: the keyboard switches to it and plays a short preview. The **+** next to a tone adds it to your current [tone list](#keep-your-favorite-tones-in-lists-f3).
+
+## Record and edit patterns (f2)
+
+A pattern is a short piece of music: 4 bars of 4/4, shown as a grid of 64 rows. Time goes from top to bottom, with 4 rows for each beat. Each column is a track, which plays one note at a time.
+
+### Record
+
+1. Choose a tone with **f1**, then press **f2**.
+2. Set the speed in **BPM**, from 40 to 240.
+3. Press **record**. You hear one bar of metronome to get ready.
+4. Play. The notes appear in the grid, aligned to the nearest row.
+
+The recording stops by itself after 4 bars; press **stop** to end it sooner. If you have no pattern yet, the app creates "Pattern 1".
+
+The app records the sound of the selected track: the GO:KEYS, unless you chose a [sample](#play-your-own-samples) for it. Recording again replaces the notes of this sound, after asking you. If you play nothing, the old notes are kept. The tracks that use another sound are not changed: you hear them while you record.
+
+### Play
+
+Press **play**, then **stop**. With **loop** on, the pattern starts again until you stop it. It keeps playing when you open another panel, so you can play along with it.
+
+If you chose the tone in the app before recording, it comes back when you play the pattern.
+
+### Read the grid
+
+Each cell shows a note and its volume, for example `C-6 60`:
+
+- `C-6` is the note. Middle C is written `C-6` here; other software calls it C4 or C3.
+- `60` is the volume, from `01` to `7F`. It is written in hexadecimal, as in classic trackers. The editor on the right shows the same volume as a normal number, from 1 to 127.
+
+`--- --` is an empty cell.
+
+### Edit the notes
+
+Click a cell, or move with the arrow keys and Page Up / Page Down. On the right, you can then change:
+
+- **Sound**: what plays the whole track, the GO:KEYS or one of your [samples](#play-your-own-samples),
+- **Note**: up or down by a semitone (±1) or an octave (±12),
+- **Volume**: from 1 to 127,
+- **Length**: how many rows the note lasts.
+
+To write notes one by one, without any tempo, press **edit** and play: the note goes in the selected cell, and the cursor moves down. Hold several keys to write a chord on neighboring tracks. Press **edit** again when you are done.
+
+| Button | Keyboard | What it does |
+| --- | --- | --- |
+| **undo** | Ctrl+Z | Cancels the last change, recordings included (up to 100 changes) |
+| **erase** | Delete or Backspace | Erases the selected note |
+| **clear** | | Erases all the notes of the track |
+
+An empty track is always added on the right, up to 16 tracks.
+
+### Manage your patterns
+
+Use **new**, **rename** and **delete**, and the list on the left to switch from one pattern to another. Every change is saved automatically.
+
+### Export to a MIDI file
+
+Press **export** to download the pattern as a `.mid` file, to open in music software such as a DAW or a notation editor.
+
+Each sound has its own track in the file. The notes played by your samples are included, but not the sound of the samples.
+
+## Keep your favorite tones in lists (f3)
+
+![A tone list named Live set, with the current tone highlighted](images/tone-lists.png)
+
+Prepare the tones of a song or a concert, then go through them while you play:
+
+1. Press **f3**, then **new**, and give the list a name.
+2. Press **f1** and click the **+** next to each tone you want.
+3. Use ▲ and ▼ to change the order, and × to remove a tone.
+
+Click a tone, or press **prev** and **next**, to switch to it. There is no preview here, so nothing is heard by mistake on stage.
+
+Press **f3** again to go back to the piano.
+
+## Record the sound of your keyboard (audio)
+
+![The audio panel with a level meter, the waveform of a recording and two samples](images/audio.png)
+
+1. Connect the keyboard with the USB cable, or plug its audio output into your computer.
+2. Press **audio**, and allow the browser to use the microphone: this is how browsers name every audio input.
+3. Check the **Audio input**. The app selects the GO:KEYS if it finds it.
+4. Play your loudest notes. The level must stay below the red zone. If the red light comes on, lower the volume, then click the meter to turn the light off.
+5. Press **record**, play, then press **stop**.
+
+Press **play** to listen, and **download** to save the recording as a WAV file (stereo, 24-bit).
+
+> [!IMPORTANT]
+> The app keeps only one recording, up to 10 minutes long, and loses it when you close the page. Download it if you want to keep it.
+
+## Play your own samples
+
+The GO:KEYS plays only one tone at a time from the app. With samples, your computer plays the other sounds: for example a bass and a lead over a piano.
+
+### Create a sample
+
+1. In the **audio** panel, record a single note.
+2. Press **sample** and give it a name.
+
+The app removes the silence at both ends and adjusts the volume. A sample lasts 30 seconds at most.
+
+Under **Samples** you can listen to it (▶), rename it (✎), delete it (×) and set its volume. Check its **Note** too: it must be the note you recorded, or the sample will play out of tune. If the keyboard was connected while you recorded, it is already set.
+
+### Use it in a pattern
+
+1. Press **f2** and select an empty track.
+2. Choose your sample under **Sound**.
+3. Write notes with **edit**, or press **record** to play along with the other tracks.
+
+If you hear the samples too early or too late compared with the GO:KEYS, change **Sample delay**. Increase it when the samples come first.
+
+> [!TIP]
+> When you play a sample from the GO:KEYS, you also hear the tone of the keyboard. Use the on-screen piano to hear only the sample.
+
+## Colors and backup (f4)
+
+![The settings panel with five colors and the configuration buttons](images/settings.png)
+
+Choose the color that matches your GO:KEYS: blue, cyan, black, red or white.
+
+Your color, tone lists and patterns are saved in this browser only. Press **download** to save them in a file. To get them back, or to use them on another device, press **load** and choose the file: it replaces what you have now.
+
+The samples are not in this file.
+
+## Troubleshooting
+
+**The keyboard does not connect.**
+Check that it is on and that the cable can carry data, as some cables only charge. Close other music software that may be using the keyboard, reload the page and press the power button again. Check your browser in [the table above](#before-you-start).
+
+**I refused the permission by mistake.**
+Click the icon to the left of the address in your browser, allow MIDI devices (or the microphone for the audio panel), then reload the page.
+
+**The app says "connected", but I hear nothing.**
+The GO:KEYS tones come from the keyboard, not from the computer. Check its volume and headphones. In demo mode these tones are always silent.
+
+**The GO:KEYS is not in the list of audio inputs.**
+Bluetooth MIDI carries the notes, not the sound. Use the USB cable, or an audio cable into your computer. Then open another panel and press **audio** again.
+
+**A pattern plays with the wrong tone.**
+The app only knows the tones you choose in the app, not those you choose on the keyboard. Choose the tone with **f1** before you record.
+
+**The pattern stutters.**
+Browsers slow down the tabs you cannot see. Keep the app visible while it plays.
+
+**A track says "Missing sample" and is silent.**
+The sample was deleted, or was made in another browser. Choose another sound for the track.
+
+**My patterns are gone.**
+They are erased when you clear the data of your browser. Make a [backup](#colors-and-backup-f4) from time to time.
+
+Still stuck? [Open an issue](https://github.com/tossnet/Blazor-Midi-GoKeys/issues) with your keyboard model, your browser and what you see on the screen.
+
+## Known limits
+
+- A pattern always lasts 4 bars of 4/4, and patterns cannot be chained into a song.
+- All the GO:KEYS tracks of a pattern share the same tone. Use samples for the other sounds.
+- The app cannot follow or set the tempo of the styles of the keyboard.
+- Only notes and their volume are recorded, not the pedal or the pitch bend.
+- The samples cannot be exported, and WAV or MIDI files cannot be imported.
+
+Midi Go:Keys is an independent project, not affiliated with or endorsed by Roland Corporation.

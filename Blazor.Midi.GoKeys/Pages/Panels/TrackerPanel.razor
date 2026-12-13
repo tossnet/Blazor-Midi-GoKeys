@@ -61,6 +61,11 @@
 				  Appearance="Appearance.Extended"
 				  Disabled="@(IsRunning || PatternService.Selected is null)"
 				  OnClick="DeletePattern" />
+		<GKButton Caption="export"
+				  title="Download the pattern as a MIDI file (.mid)"
+				  Appearance="Appearance.Extended"
+				  Disabled="@(IsRunning || Transport.Notes.Count == 0)"
+				  OnClick="ExportAsync" />
 	</div>
 
 	@if (HasSamples)

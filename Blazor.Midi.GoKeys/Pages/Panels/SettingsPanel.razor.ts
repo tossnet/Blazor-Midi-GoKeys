@@ -2,7 +2,7 @@ export function downloadJson(fileName: string, json: string) {
     downloadBlob(fileName, new Blob([json], { type: 'application/json' }));
 }
 
-// Also used by AudioPanel.razor.ts
+// Also used by the other panels
 export function downloadBlob(fileName: string, blob: Blob) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

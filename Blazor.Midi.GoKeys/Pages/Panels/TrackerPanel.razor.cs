@@ -129,7 +129,7 @@ public partial class TrackerPanel : IDisposable
 
         if (firstRender)
         {
-            await using var module = await js.InvokeAsync<IJSObjectReference>("import", "./Pages/Panels/TrackerPanel.razor.js");
+            await using var module = await ImportModuleAsync();
             await module.InvokeVoidAsync("preventGridScroll", _grid);
         }
     }
@@ -189,6 +189,22 @@ public partial class TrackerPanel : IDisposable
             PatternService.Delete();
         }
     }
+
+    /// <summary />
+    private async Task ExportAsync()
+    {
+        if (PatternService.Selected is not Pattern pattern) return;
+
+        var tone = pattern.ToneNum is string num ? ToneService.GetToneByNum(num) : null;
+        var file = MidiFileWriter.Write(pattern, tone, GetSoundName);
+
+        await using var module = await ImportModuleAsync();
+        await module.InvokeVoidAsync("downloadMidi", $"{pattern.Name}.mid", file);
+    }
+
+    /// <summary />
+    private ValueTask<IJSObjectReference> ImportModuleAsync()
+        => js.InvokeAsync<IJSObjectReference>("import", "./Pages/Panels/TrackerPanel.razor.js");
 
     /// <summary />
     private string? GetMessage()

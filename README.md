@@ -1,90 +1,69 @@
-# 🎹 Roland GO:KEYS 3/5 Web MIDI Controller & Sequencer (Blazor)
+# Midi Go:Keys: a web app for the Roland GO:KEYS 3 and GO:KEYS 5
 
-**Blazor-Midi-GoKeys** is an interactive web application built with **Blazor WebAssembly** that allows you to **connect, visualize, and interact with the Roland Go:Keys 3/5 musical keyboard**.
+**Midi Go:Keys** is a free web app that controls a **Roland GO:KEYS 3** or **GO:KEYS 5** keyboard from your browser, over USB or Bluetooth MIDI. Browse its 1,200+ tones, record and edit patterns in a tracker, play your own samples, and export your music as MIDI files. There is nothing to install.
 
-This app demonstrates how Blazor can be used to **handle MIDI devices directly in the browser**, combining the power of **C#**, **WebAssembly**, and the **Web MIDI API**.
+### [▶ Open the app](https://tossnet.github.io/Blazor-Midi-GoKeys/) · [📖 User guide](docs/user-guide.md)
 
----
-[<img width="872" height="434" alt="image" src="https://github.com/user-attachments/assets/6eb09581-1bfe-4735-98c7-802d42cf9070" />](https://tossnet.github.io/Blazor-Midi-GoKeys/)
+[![Midi Go:Keys showing a pattern with piano, bass and pluck tracks in its tracker, under a blue LCD screen](docs/images/tracker.png)](https://tossnet.github.io/Blazor-Midi-GoKeys/)
 
-## ✨ Main Features
+## Features
 
-- 🎹 Browse 1,200+ Roland GO:KEYS tones, with search and category filter
-- ⚡ Quick buttons: piano, strings, synth, drums, organ, bass...
-- ⏺️ Capture the notes you play in a tracker view and play them back
-- 🖱️ On-screen keyboard (mouse and touch)
-- 🎨 Five colors to match your GO:KEYS: blue, cyan, black, red, white (press **f4**)
-- 🌐 Web MIDI, 100% client-side, no backend
+- 🎹 **Tone browser**: find any of the 1,200+ GO:KEYS tones by name or category, and hear it in one click
+- ⏺️ **Pattern recorder**: play on your keyboard, see your notes in a tracker grid, and loop them
+- ✏️ **Note editor**: change the pitch, volume and length of each note, with undo
+- 🎚️ **Sampler**: turn a recorded note into a sample and play it on up to 16 tracks, along with the GO:KEYS
+- 🎼 **MIDI export**: download a pattern as a `.mid` file for your music software
+- 🎙️ **Audio recorder**: record the sound of your keyboard as a 24-bit WAV file
+- ⭐ **Tone lists**: prepare the tones of a song and switch between them while you play
+- 🎨 **Five colors** to match your GO:KEYS
 
----
+Everything runs in your browser: no account, no server, and your music stays on your device.
 
-## ⭐ Tone lists
+## Quick start
 
-Press **f3** to show your tone lists in place of the piano, and **f3** again to go back to the piano:
-- create as many lists as you want, then press **f1** and use **+** to add tones to the active list,
-- reorder the tones, and use **prev** / **next** to go through them while playing. Choosing a tone from a list is silent.
+1. Connect your GO:KEYS to your computer with a USB cable.
+2. Open [the app](https://tossnet.github.io/Blazor-Midi-GoKeys/) in Chrome, Edge or Opera.
+3. Press the power button at the top left, and allow the use of MIDI devices.
 
-Lists and color are saved in your browser. Press **f4** to download the configuration as a file, or to load one: it replaces the current configuration.
+No keyboard at hand? Press **demo** to look around. The [user guide](docs/user-guide.md) explains the rest.
 
----
+## Compatible browsers
 
-## 🚀 Live Demo
-> [https://tossnet.github.io/Blazor-Midi-GoKeys/](https://tossnet.github.io/Blazor-Midi-GoKeys/)
+| Browser | Support |
+| --- | --- |
+| Chrome, Edge, Opera (computer) | ✅ |
+| Chrome, Samsung Internet (Android) | ✅ |
+| Firefox 108+ (computer) | ✅ after accepting the add-on it offers |
+| Firefox (Android), Safari, any browser on iPhone and iPad | ❌ no Web MIDI |
 
----
+## For developers
 
-## 🎮 Demo mode (no keyboard required)
+The app is built with **Blazor WebAssembly** (.NET 10, C#) and TypeScript, without any backend. It is an example of:
 
-Press the **demo** button, below the power button, to try the app as if a Go:Keys were connected:
-- outgoing MIDI messages are logged to the browser console (no sound is produced),
-- clicking the on-screen piano also simulates a note received from the keyboard.
+- the [Web MIDI API](https://developer.mozilla.org/en-US/docs/Web/API/Web_MIDI_API) in Blazor, with timestamped messages for a steady tempo,
+- audio recording with an AudioWorklet, and sample playback with the Web Audio API,
+- synchronous JavaScript interop and dynamic components.
 
-Press **demo** again, or the power button, to leave the demo.
+To run it you need the [.NET 10 SDK](https://dotnet.microsoft.com/download):
 
----
+```bash
+git clone https://github.com/tossnet/Blazor-Midi-GoKeys.git
+cd Blazor-Midi-GoKeys
+dotnet run --project Blazor.Midi.GoKeys --launch-profile http
+```
 
-## 🧠 Project Goals
+Then open http://localhost:5064. In demo mode, the outgoing MIDI messages are written to the browser console.
 
-This project is designed for:
-- **.NET / Blazor developers** interested in experimenting with the **Web MIDI API**,  
-  - use of the synchronous JS interface
-  - use of dynamic components
-- **Musicians and makers** who want to build their own browser-based MIDI interfaces, 
-- **Educational and non-commercial** purposes.  
+Bug reports and ideas are welcome in the [issues](https://github.com/tossnet/Blazor-Midi-GoKeys/issues).
 
----
+## Inspiration
 
-## 🙏 Inspiration
+This project was inspired by the excellent work of [pianosnake/roland-go-keys](https://github.com/pianosnake/roland-go-keys).
 
-This project was inspired by the excellent work of  
-👉 [pianosnake/roland-go-keys](https://github.com/pianosnake/roland-go-keys).  
+## License
 
----
+The source code is available for **non-commercial use** under the [Creative Commons Attribution-NonCommercial 4.0 International License](https://creativecommons.org/licenses/by-nc/4.0/) (CC BY-NC 4.0). You may share and adapt it if you give proper credit. See the [LICENSE](./LICENSE) file.
 
-## 🪪 License
+## Disclaimer
 
-This project is licensed under the  
-**Creative Commons Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0)**.  
-
-You are free to share and adapt the code **for non-commercial purposes**, provided that proper credit is given.  
-
-📄 See the [LICENSE](./LICENSE) file for details.  
-🔗 https://creativecommons.org/licenses/by-nc/4.0/
-
----
-
-## ⚠️ Disclaimer
-
-This project is **not affiliated with or endorsed by Roland Corporation**.  
-“Roland” and “GO:KEYS” are trademarks of Roland Corporation.  
-This software is an independent, open-source project for educational and experimental use.
-
----
-
-## 🔖 Tags & Keywords
-
-**Keywords:** Blazor, MIDI, Web MIDI API, Synth, Roland GO:KEYS, C#, WebAssembly, Music Tech, Audio Visualizer, Non-Commercial, Open Source
-
----
-
-> _Developed with ❤️ using Blazor — for music, code, and keyboard enthusiasts._
+This independent project is **not affiliated with or endorsed by Roland Corporation**. "Roland" and "GO:KEYS" are trademarks of Roland Corporation.
