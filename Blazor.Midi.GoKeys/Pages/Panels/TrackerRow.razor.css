@@ -1,0 +1,39 @@
+li {
+    display: flex;
+    width: max-content;
+    min-width: 100%;
+    white-space: pre;
+    font-size: 18px;
+    line-height: 1.2;
+    letter-spacing: 1px;
+    color: #7f9fd0;
+}
+
+    li.beat {
+        background-color: #1a3158;
+        color: #a0c4ff;
+    }
+
+    li.current {
+        background-color: #a0c4ff;
+        color: #0d1e3e;
+    }
+
+.row-number {
+    padding: 0 8px 0 4px;
+}
+
+.cell {
+    padding: 0 8px;
+    border-left: 2px solid #3a5a8c;
+    cursor: pointer;
+}
+
+    .cell:hover {
+        background-color: #ffffff42;
+    }
+
+    .cell.cursor {
+        background-color: #ffffff;
+        color: #0d1e3e;
+    }

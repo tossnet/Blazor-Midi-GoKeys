@@ -1,3 +1,5 @@
+using Blazor.Midi.GoKeys.Services;
+
 namespace Blazor.Midi.GoKeys.Models;
 
 /// <summary>
@@ -8,6 +10,9 @@ public class Pattern
     // Also in Home.razor.ts
     public const int RowCount = 64;
     public const int RowsPerBeat = 4;
+
+    public const int MinColumns = 4;
+    public const int MaxColumns = 16;
 
     public const int MinBpm = 40;
     public const int MaxBpm = 240;
@@ -23,11 +28,24 @@ public class Pattern
     public string? ToneNum { get; set; }
 
     public List<PatternNote> Notes { get; set; } = [];
+
+    /// <summary>
+    /// Puts the notes of each row side by side, from the lowest to the highest.
+    /// </summary>
+    public static List<PatternNote> AssignColumns(IEnumerable<PatternNote> notes)
+        => [.. notes
+            .GroupBy(n => n.Row)
+            .OrderBy(g => g.Key)
+            .SelectMany(g => g.OrderBy(n => n.Key).Take(MaxColumns).Select((n, i) => n with { Column = i }))];
 }
 
-public class PatternNote
+/// <summary>
+/// Do not modify a note: replace it, with <see cref="IPatternEditorService"/>.
+/// </summary>
+public record PatternNote
 {
     public int Row { get; set; }
+    public int Column { get; set; }
     public int Key { get; set; }
     public int Velocity { get; set; }
 

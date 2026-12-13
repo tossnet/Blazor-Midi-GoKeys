@@ -7,6 +7,7 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
     private readonly IJSInProcessRuntime _js;
     private readonly IAppConfigService _configService;
     private readonly IPatternService _patternService;
+    private readonly IPatternEditorService _editorService;
     private readonly DotNetObjectReference<PatternTransportService> _dotNetRef;
 
     private IJSInProcessObjectReference? _jsModule;
@@ -15,11 +16,12 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
     private List<PatternNote> _recordedNotes = [];
     private bool _isLooping = true;
 
-    public PatternTransportService(IJSInProcessRuntime js, IAppConfigService configService, IPatternService patternService)
+    public PatternTransportService(IJSInProcessRuntime js, IAppConfigService configService, IPatternService patternService, IPatternEditorService editorService)
     {
         _js = js;
         _configService = configService;
         _patternService = patternService;
+        _editorService = editorService;
         _dotNetRef = DotNetObjectReference.Create(this);
         _configService.Changed += OnConfigChanged;
     }
@@ -105,7 +107,10 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
         // Two quick strokes of a key can fall on the same row
         if (_recordedNotes.Any(n => n.Row == note.Row && n.Key == note.Key)) return;
 
-        _recordedNotes.Add(note);
+        var column = _recordedNotes.Count(n => n.Row == note.Row);
+        if (column == Pattern.MaxColumns) return;
+
+        _recordedNotes.Add(note with { Column = column });
         Changed?.Invoke();
     }
 
@@ -119,9 +124,7 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
 
         if (wasRecording && _recordedNotes.Count > 0)
         {
-            _pattern!.Notes = [.. _recordedNotes.OrderBy(n => n.Row).ThenBy(n => n.Key)];
-            _pattern.ToneNum = _recordedToneNum;
-            _configService.Save();
+            _editorService.ReplaceNotes(_pattern!, Pattern.AssignColumns(_recordedNotes), _recordedToneNum);
         }
 
         Changed?.Invoke();

@@ -15,15 +15,13 @@
 			</select>
 			<label>
 				BPM
-				@* New input after each change: otherwise a value brought back into the range is not displayed *@
-				<input @key="_bpmKey"
-					   class="bpm-input"
+				<input class="number-input"
 					   type="number"
 					   min="@Pattern.MinBpm"
 					   max="@Pattern.MaxBpm"
-					   value="@selected.Bpm"
 					   disabled="@IsRunning"
-					   @onchange="OnBpmChanged" />
+					   @bind:get="selected.Bpm"
+					   @bind:set="PatternService.SetBpm" />
 			</label>
 		</div>
 	}
@@ -68,13 +66,90 @@
 	<p role="status">@GetMessage()</p>
 </div>
 
-<div class="box box-8">
+<div class="box box-8 tracker-pattern-view">
 	<div class="channel-screen">
-		<ol class="channel-list">
-			@foreach (var (row, text) in GetLines())
+		<ol class="channel-list"
+			tabindex="0"
+			aria-label="Pattern: arrow keys to move, Delete to erase, Ctrl+Z to undo"
+			@ref="_grid"
+			@onkeydown="OnGridKeyDown">
+			@foreach (var (row, notes) in GetRows())
 			{
-				<li @key="row" class="@GetRowClass(row)">@text</li>
+				<TrackerRow @key="row"
+							Row="row"
+							Notes="notes"
+							IsCurrent="@(row == Transport.Row)"
+							CursorColumn="@(!IsRunning && row == _cursorRow ? _cursorColumn : null)"
+							OnCellClick="OnCellClick" />
 			}
 		</ol>
+	</div>
+
+	<div class="tracker-editor">
+		<div class="tracker-buttons">
+			<GKButton Caption="edit"
+					  title="Write the notes you play in the pattern"
+					  ShowIndicator="true"
+					  IndicatorColor="IndicatorColor.Red"
+					  IsIndicatorOn="@_isEditing"
+					  Disabled="@IsRunning"
+					  OnClick="ToggleEditingAsync" />
+			<GKButton Caption="undo"
+					  title="Undo the last change (Ctrl+Z)"
+					  Disabled="@(IsRunning || !EditorService.CanUndo)"
+					  OnClick="EditorService.Undo" />
+			<GKButton Caption="erase"
+					  title="Erase the note (Delete)"
+					  Disabled="@(IsRunning || CurrentNote is null)"
+					  OnClick="EraseNote" />
+			<GKButton Caption="clear"
+					  title="Erase all the notes of the track"
+					  Disabled="@(IsRunning || IsTrackEmpty)"
+					  OnClick="ClearTrack" />
+		</div>
+
+		@if (!IsRunning)
+		{
+			<h3>Row @_cursorRow.ToString("00"), track @(_cursorColumn + 1)</h3>
+
+			@if (CurrentNote is PatternNote note)
+			{
+				<div class="note-setting">
+					<span>Note</span>
+					<button title="Octave down" disabled="@(note.Key < 12)" @onclick="() => TransposeAsync(-12)">−12</button>
+					<button title="Semitone down" disabled="@(note.Key < 1)" @onclick="() => TransposeAsync(-1)">−1</button>
+					<strong>@TrackerRow.GetNoteName(note.Key)</strong>
+					<button title="Semitone up" disabled="@(note.Key > 126)" @onclick="() => TransposeAsync(1)">+1</button>
+					<button title="Octave up" disabled="@(note.Key > 115)" @onclick="() => TransposeAsync(12)">+12</button>
+				</div>
+				<div class="note-setting">
+					<span>Volume</span>
+					<input type="range" min="1" max="127" aria-label="Volume"
+						   @bind:get="note.Velocity"
+						   @bind:set="SetVelocityAsync" />
+					<input class="number-input" type="number" min="1" max="127" aria-label="Volume"
+						   @bind:get="note.Velocity"
+						   @bind:set="SetVelocityAsync" />
+				</div>
+				<div class="note-setting">
+					<label>
+						<span>Length</span>
+						<input class="number-input" type="number" min="1" max="@(Pattern.RowCount - note.Row)"
+							   @bind:get="note.Length"
+							   @bind:set="SetLength" />
+						row(s)
+					</label>
+				</div>
+			}
+			else
+			{
+				<p>@(_isEditing ? "Play a note to write it here." : "Empty. Press \"edit\", then play a note to write it here.")</p>
+			}
+
+			@if (_editError is not null)
+			{
+				<p role="alert">@_editError</p>
+			}
+		}
 	</div>
 </div>

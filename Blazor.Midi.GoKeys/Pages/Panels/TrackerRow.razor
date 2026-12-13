@@ -1,0 +1,11 @@
+@namespace Blazor.Midi.GoKeys.Pages
+
+<li class="@RowClass">
+	<span class="row-number">@Row.ToString("00")</span>
+	@for (var i = 0; i < Notes.Count; i++)
+	{
+		var column = i;
+		<span class="@GetCellClass(column)"
+			  @onclick="() => OnCellClick.InvokeAsync((Row, column))">@FormatNote(Notes[column])</span>
+	}
+</li>

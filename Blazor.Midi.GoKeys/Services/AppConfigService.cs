@@ -119,6 +119,12 @@ public class AppConfigService(IJSInProcessRuntime js) : IAppConfigService
             pattern.Name = pattern.Name.Trim();
             if (!names.Add(pattern.Name))
                 return $"it contains several patterns named '{pattern.Name}'.";
+
+            // The first patterns were saved without columns: all the notes are in the same one
+            if (pattern.Notes.DistinctBy(n => (n.Row, n.Column)).Count() < pattern.Notes.Count)
+            {
+                pattern.Notes = Pattern.AssignColumns(pattern.Notes);
+            }
         }
 
         return null;
@@ -127,6 +133,7 @@ public class AppConfigService(IJSInProcessRuntime js) : IAppConfigService
     private static bool IsValid(PatternNote? note) => note is
     {
         Row: >= 0 and < Pattern.RowCount,
+        Column: >= 0 and < Pattern.MaxColumns,
         Key: >= 0 and <= 127,
         Velocity: >= 1 and <= 127,
         Length: >= 1 and <= Pattern.RowCount

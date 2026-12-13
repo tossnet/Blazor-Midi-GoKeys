@@ -28,7 +28,7 @@
     }
 
 .pattern-select,
-.bpm-input {
+.number-input {
     box-sizing: border-box;
     background-color: #0d1e3e;
     color: #8fc7ff;
@@ -46,19 +46,75 @@
     cursor: pointer;
 }
 
-.bpm-input {
+.number-input {
     width: 72px;
 }
 
-    .bpm-input:disabled {
+    .number-input:disabled {
         opacity: 0.4;
     }
 
     .pattern-select:focus,
-    .bpm-input:focus {
+    .number-input:focus {
         border-color: #2e5fa8;
         box-shadow: 0 0 8px #2e5fa8;
     }
+
+.tracker-pattern-view {
+    display: flex;
+    gap: 16px;
+}
+
+.tracker-editor {
+    flex: 0 0 270px;
+}
+
+    .tracker-editor h3 {
+        margin: 8px 0;
+    }
+
+.note-setting,
+.note-setting label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.note-setting {
+    margin-bottom: 8px;
+}
+
+    .note-setting span {
+        flex: 0 0 52px;
+    }
+
+    .note-setting strong {
+        flex: 0 0 34px;
+        text-align: center;
+    }
+
+    .note-setting input[type=range] {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .note-setting button {
+        min-width: 36px;
+        min-height: 36px;
+        background-color: #0d1e3e;
+        color: #8fc7ff;
+        border: 2px solid #223344;
+        border-radius: 6px;
+        font-family: inherit;
+        font-size: 14px;
+        cursor: pointer;
+        touch-action: manipulation;
+    }
+
+        .note-setting button:disabled {
+            opacity: 0.4;
+            cursor: default;
+        }
 
 /* Around the list, so that the LCD effects do not scroll with the rows */
 .channel-screen {
@@ -67,6 +123,7 @@
     width: fit-content;
     min-width: 190px;
     max-width: 100%;
+    min-height: 0;
     height: 100%;
     box-sizing: border-box;
     border: 7px solid #181818;
@@ -76,6 +133,8 @@
     height: 100%;
     box-sizing: border-box;
     overflow: auto;
+    /* Otherwise the width of the grid ignores the scrollbar */
+    scrollbar-gutter: stable;
     list-style-type: none;
     padding: 2px;
     font-family: 'Courier New', monospace;
@@ -84,27 +143,10 @@
     user-select: none;
 }
 
-    .channel-list li {
-        width: max-content;
-        min-width: 100%;
-        box-sizing: border-box;
-        padding: 0 4px;
-        white-space: pre;
-        font-size: 18px;
-        line-height: 1.2;
-        letter-spacing: 1px;
-        color: #7f9fd0;
+    .channel-list:focus-visible {
+        outline: 2px solid #8fc7ff;
+        outline-offset: -2px;
     }
-
-        .channel-list li.beat {
-            background-color: #1a3158;
-            color: #a0c4ff;
-        }
-
-        .channel-list li.current {
-            background-color: #a0c4ff;
-            color: #0d1e3e;
-        }
 
 /* Scan line effect (scanlines) */
 .channel-screen::before {
@@ -131,7 +173,16 @@
         flex: 1 1 100%;
     }
 
+    .tracker-pattern-view {
+        flex-direction: column;
+    }
+
     .channel-screen {
+        flex: none;
         height: 300px;
+    }
+
+    .tracker-editor {
+        flex: none;
     }
 }

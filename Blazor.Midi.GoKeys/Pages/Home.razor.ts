@@ -88,10 +88,10 @@ function handlePianoKeyInteraction(event: Event) {
             const duration = 1000;
             playNote(midiNote, velocity, duration);
 
-            // Recorded as if it was played on the physical keyboard
+            // Handled as if it was played on the physical keyboard
             const now = performance.now();
-            transport?.noteOn?.(midiNote, velocity, now);
-            transport?.noteOff?.(midiNote, now + duration);
+            handleNoteOn(midiNote, velocity, now);
+            handleNoteOff(midiNote, now + duration);
         }
     }
 }
@@ -188,13 +188,28 @@ function manageMIDIMessage(message) {
     // "Note On" event (key pressed). With a velocity of 0, it is a "Note Off"
     if (status >= 144 && status < 160 && velocity > 0) {
         console.log(`🎹 Key pressed: ${key}, Velocity: ${velocity}`);
-        transport?.noteOn?.(key, velocity, message.timeStamp);
+        handleNoteOn(key, velocity, message.timeStamp);
     }
     // "Note Off" event (key released)
     else if (status >= 128 && status < 160) {
         console.log(`🎹 Key released: ${key}`);
-        transport?.noteOff?.(key, message.timeStamp);
+        handleNoteOff(key, message.timeStamp);
     }
+}
+
+// Note played by the user: recorded, or given to the editor when no pattern is running
+function handleNoteOn(key: number, velocity: number, time: number) {
+    if (transport)
+        transport.noteOn?.(key, velocity, time);
+    else
+        noteListener?.invokeMethod('OnNoteOn', key, velocity);
+}
+
+function handleNoteOff(key: number, time: number) {
+    if (transport)
+        transport.noteOff?.(key, time);
+    else
+        noteListener?.invokeMethod('OnNoteOff', key);
 }
 
 function sendNoteOn(key: number, velocity: number, time: number) {
@@ -280,6 +295,18 @@ interface Transport {
 let transport: Transport | null = null;
 let isLooping = true;
 let audioContext: AudioContext | null = null;
+let noteListener = null; // Pattern editor
+
+// null to stop listening
+export function setNoteListener(helper) {
+    noteListener = helper;
+}
+
+// Lets the user hear a modified note
+export function previewNote(key: number, velocity: number) {
+    if (!transport)
+        playNote(key, velocity, 300);
+}
 
 export function setLoop(value: boolean) {
     isLooping = value;
