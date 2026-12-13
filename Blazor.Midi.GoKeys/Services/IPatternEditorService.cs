@@ -13,7 +13,7 @@ public interface IPatternEditorService
     /// Writes a note in its cell. Returns the error, or null.
     /// </summary>
     /// <param name="moveSameKey">
-    /// A key can be only once on a row. If it is in another column: true to move it, false to refuse the change.
+    /// A key can be only once on a row, for the same sound. If it is in another column: true to move it, false to refuse the change.
     /// </param>
     string? SetNote(PatternNote note, bool moveSameKey);
 
@@ -22,9 +22,15 @@ public interface IPatternEditorService
     void ClearColumn(int column);
 
     /// <summary>
-    /// Replaces all the notes, after a recording.
+    /// Changes the sound of a track: a sample, or null for the GO:KEYS. Returns the error, or null.
     /// </summary>
-    void ReplaceNotes(Pattern pattern, List<PatternNote> notes, string? toneNum);
+    string? SetTrackSample(int column, string? sampleId);
+
+    /// <summary>
+    /// Replaces all the notes of a sound, after a recording.
+    /// </summary>
+    /// <param name="toneNum">Tone to recall, only used for the GO:KEYS</param>
+    void ReplaceNotes(Pattern pattern, string? sampleId, List<PatternNote> notes, string? toneNum);
 
     void Undo();
 }

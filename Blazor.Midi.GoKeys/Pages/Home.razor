@@ -41,6 +41,12 @@
 	</div>
 
 	<div class="box box-6">
+		<GKButton Caption="audio"
+				  title="Record the sound of the keyboard"
+				  Style="width: fit-content;"
+				  ShowIndicator="true"
+				  IsIndicatorOn="@(_selectedComponent?.Type == typeof(AudioPanel))"
+				  OnClick="@(() => SelectPanel(Components[nameof(AudioPanel)]))" />
 	</div>
 </div>
 

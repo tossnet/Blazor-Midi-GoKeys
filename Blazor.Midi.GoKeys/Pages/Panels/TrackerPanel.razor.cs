@@ -10,6 +10,7 @@ public partial class TrackerPanel : IDisposable
     [Inject] private IJSInProcessRuntime js { get; set; } = default!;
     [Inject] private IAppConfigService ConfigService { get; set; } = default!;
     [Inject] private IToneService ToneService { get; set; } = default!;
+    [Inject] private ISampleService SampleService { get; set; } = default!;
     [Inject] private IPatternService PatternService { get; set; } = default!;
     [Inject] private IPatternEditorService EditorService { get; set; } = default!;
     [Inject] private IPatternTransportService Transport { get; set; } = default!;
@@ -45,6 +46,8 @@ public partial class TrackerPanel : IDisposable
     private readonly HashSet<int> _heldKeys = [];
     private int _chordColumn;
 
+    private string? _listenedSampleId;
+
     /// <summary />
     private PatternNote? CurrentNote => EditorService.GetNote(_cursorRow, _cursorColumn);
 
@@ -52,13 +55,37 @@ public partial class TrackerPanel : IDisposable
     private bool IsTrackEmpty => !Transport.Notes.Any(n => n.Column == _cursorColumn);
 
     /// <summary />
-    private int ColumnCount => Transport.Notes.Select(n => n.Column + 1).Append(Pattern.MinColumns).Max();
+    private int ColumnCount
+    {
+        get
+        {
+            // One more than those used, to add a track
+            var usedCount = Transport.Notes.Select(n => n.Column + 1)
+                .Append(PatternService.Selected?.TrackSamples.Count ?? 0)
+                .Max();
+            return Math.Clamp(usedCount + 1, Pattern.MinColumns, Pattern.MaxColumns);
+        }
+    }
+
+    /// <summary />
+    private bool HasSamples => PatternService.Selected?.TrackSamples.Count > 0;
+
+    /// <summary />
+    private string? CurrentSampleId => GetSampleId(_cursorColumn);
+
+    /// <summary />
+    private string? GetSampleId(int column) => PatternService.Selected?.GetSampleId(column);
+
+    /// <summary />
+    private string GetSoundName(string? sampleId)
+        => sampleId is null ? "GO:KEYS" : SampleService.Find(sampleId)?.Name ?? "Missing sample";
 
     /// <summary />
     protected override void OnInitialized()
     {
         ConfigService.Changed += Refresh;
         Transport.Changed += Refresh;
+        SampleService.Changed += Refresh;
     }
 
     /// <summary />
@@ -89,6 +116,11 @@ public partial class TrackerPanel : IDisposable
             }
         }
 
+        if (_isEditing && _listenedSampleId != CurrentSampleId)
+        {
+            ListenToNotes();
+        }
+
         if (_scrollToCursor)
         {
             _scrollToCursor = false;
@@ -112,13 +144,15 @@ public partial class TrackerPanel : IDisposable
     /// <summary />
     private async Task RecordAsync()
     {
-        if (PatternService.Selected is { Notes.Count: > 0 } pattern
-            && !js.Invoke<bool>("confirm", $"Replace the notes of the pattern '{pattern.Name}'?"))
+        var sampleId = CurrentSampleId;
+
+        if (PatternService.Selected is Pattern pattern && pattern.Notes.Any(n => pattern.GetSampleId(n.Column) == sampleId)
+            && !js.Invoke<bool>("confirm", $"Replace the notes played by '{GetSoundName(sampleId)}' in the pattern '{pattern.Name}'?"))
         {
             return;
         }
 
-        _isStartRefused = !await Transport.RecordAsync(GetCurrentTone?.Invoke());
+        _isStartRefused = !await Transport.RecordAsync(GetCurrentTone?.Invoke(), sampleId);
     }
 
     /// <summary />
@@ -166,7 +200,7 @@ public partial class TrackerPanel : IDisposable
                 null => "Get ready...",
                 // Count-in: 4, 3, 2, 1
                 < 0 => $"Get ready: {(Pattern.RowsPerBeat - 1 - Transport.Row) / Pattern.RowsPerBeat}",
-                _ => "Recording..."
+                _ => $"Recording {GetSoundName(CurrentSampleId)}..."
             };
         }
 
@@ -204,9 +238,12 @@ public partial class TrackerPanel : IDisposable
     /// </summary>
     private void MoveCursor(int row, int column)
     {
+        // The sound being recorded is the one under the cursor
+        if (IsRunning) return;
+
         _cursorRow = (row + Pattern.RowCount) % Pattern.RowCount;
         _cursorColumn = Math.Clamp(column, 0, ColumnCount - 1);
-        _scrollToCursor = !IsRunning;
+        _scrollToCursor = true;
         _editError = null;
         _heldKeys.Clear();
     }
@@ -232,12 +269,33 @@ public partial class TrackerPanel : IDisposable
     /// <summary />
     private async Task ToggleEditingAsync()
     {
-        var module = await GetMidiModuleAsync();
+        await GetMidiModuleAsync();
         _dotNetRef ??= DotNetObjectReference.Create(this);
 
         _isEditing = !_isEditing;
         _heldKeys.Clear();
-        module.InvokeVoid("setNoteListener", _isEditing ? _dotNetRef : null);
+        ListenToNotes();
+    }
+
+    /// <summary>
+    /// The notes are heard with the sound of the track
+    /// </summary>
+    private void ListenToNotes()
+    {
+        _listenedSampleId = CurrentSampleId;
+        _midiModule?.InvokeVoid("setNoteListener", _isEditing ? _dotNetRef : null, _listenedSampleId);
+    }
+
+    /// <summary />
+    private void SetTrackSample(string? sampleId)
+        => _editError = EditorService.SetTrackSample(_cursorColumn, string.IsNullOrEmpty(sampleId) ? null : sampleId);
+
+    /// <summary />
+    private async Task SetSampleDelayAsync(int delay)
+    {
+        ConfigService.Config.SampleDelay = Math.Clamp(delay, -AppConfig.MaxSampleDelay, AppConfig.MaxSampleDelay);
+        ConfigService.Save();
+        (await GetMidiModuleAsync()).InvokeVoid("setSampleDelay", ConfigService.Config.SampleDelay);
     }
 
     /// <summary>
@@ -252,10 +310,14 @@ public partial class TrackerPanel : IDisposable
     [JSInvokable]
     public void OnNoteOn(int key, int velocity)
     {
-        _chordColumn = _heldKeys.Count == 0 ? _cursorColumn : _chordColumn + 1;
+        _chordColumn = _heldKeys.Count == 0 ? _cursorColumn : GetNextColumn(_chordColumn);
         _heldKeys.Add(key);
 
-        if (_chordColumn < Pattern.MaxColumns)
+        if (_chordColumn == Pattern.MaxColumns)
+        {
+            _editError = "There is no other track for this sound.";
+        }
+        else
         {
             var length = EditorService.GetNote(_cursorRow, _chordColumn)?.Length ?? 1;
             _editError = EditorService.SetNote(
@@ -264,6 +326,20 @@ public partial class TrackerPanel : IDisposable
         }
 
         StateHasChanged();
+    }
+
+    /// <summary>
+    /// Next track with the same sound, for the other notes of a chord. MaxColumns if there is none.
+    /// </summary>
+    private int GetNextColumn(int column)
+    {
+        do
+        {
+            column++;
+        }
+        while (column < Pattern.MaxColumns && GetSampleId(column) != CurrentSampleId);
+
+        return Math.Min(column, Pattern.MaxColumns);
     }
 
     /// <summary />
@@ -294,7 +370,7 @@ public partial class TrackerPanel : IDisposable
 
         if (_editError is null)
         {
-            (await GetMidiModuleAsync()).InvokeVoid("previewNote", note.Key, note.Velocity);
+            (await GetMidiModuleAsync()).InvokeVoid("previewNote", note.Key, note.Velocity, CurrentSampleId);
         }
     }
 
@@ -328,10 +404,11 @@ public partial class TrackerPanel : IDisposable
     {
         ConfigService.Changed -= Refresh;
         Transport.Changed -= Refresh;
+        SampleService.Changed -= Refresh;
 
         if (_isEditing)
         {
-            _midiModule?.InvokeVoid("setNoteListener", null as object);
+            _midiModule?.InvokeVoid("setNoteListener", null, null);
         }
 
         _midiModule?.Dispose();

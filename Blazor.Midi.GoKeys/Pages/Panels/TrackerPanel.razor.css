@@ -1,3 +1,8 @@
+.sample-delay {
+    display: block;
+    margin-top: 12px;
+}
+
 .tracker-controls {
     flex: 0 0 306px;
 }
@@ -142,6 +147,40 @@
     -webkit-user-select: none;
     user-select: none;
 }
+
+.track-headers {
+    position: sticky;
+    top: -2px;
+    z-index: 1;
+    display: flex;
+    width: max-content;
+    min-width: 100%;
+    padding-left: calc(2ch + 14px);
+    box-sizing: border-box;
+    background-color: #0d1e3e;
+    font-size: 18px;
+}
+
+/* Same width as a cell of TrackerRow: 6 characters */
+.track-header {
+    width: calc(6ch + 6px);
+    padding: 2px 8px;
+    border-left: 2px solid #3a5a8c;
+    color: #8fc7ff;
+    cursor: pointer;
+}
+
+    .track-header.selected {
+        color: #ffffff;
+    }
+
+    .track-header span {
+        display: block;
+        font-size: 12px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
 
     .channel-list:focus-visible {
         outline: 2px solid #8fc7ff;

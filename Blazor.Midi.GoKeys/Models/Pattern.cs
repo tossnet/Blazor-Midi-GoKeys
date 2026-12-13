@@ -27,7 +27,27 @@ public class Pattern
     /// </summary>
     public string? ToneNum { get; set; }
 
+    /// <summary>
+    /// Sound of each track: <see cref="Sample.Id"/>, or null for the GO:KEYS. The last tracks can be missing.
+    /// Do not modify the list, replace it.
+    /// </summary>
+    public List<string?> TrackSamples { get; set; } = [];
+
     public List<PatternNote> Notes { get; set; } = [];
+
+    public string? GetSampleId(int column) => TrackSamples.ElementAtOrDefault(column);
+
+    /// <summary>
+    /// Columns where a sound can be recorded: its own ones, then those not used yet.
+    /// </summary>
+    public List<int> GetColumnsFor(string? sampleId)
+    {
+        var columns = Enumerable.Range(0, MaxColumns);
+        var own = columns.Where(c => GetSampleId(c) == sampleId);
+        var free = columns.Where(c => GetSampleId(c) is null && Notes.All(n => n.Column != c));
+
+        return [.. own.Union(free)];
+    }
 
     /// <summary>
     /// Puts the notes of each row side by side, from the lowest to the highest.

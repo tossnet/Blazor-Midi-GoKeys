@@ -1,4 +1,8 @@
-﻿let midiAccess = null;
+﻿import {
+    getAudioContext, getAudioLatency, getLiveTime, getSyncedTime, previewSample, resumeAudio, startSample, stopSamples, syncClock, type Voice
+} from './Panels/SampleList.razor.js';
+
+let midiAccess = null;
 let output = null;
 const instrumentName = ['go:keys', 'roland', 'bluetooth'];
 let dotNetHelper = null;
@@ -86,7 +90,9 @@ function handlePianoKeyInteraction(event: Event) {
             const midiNote = noteNameToMidi(note, 4);
             const velocity = 100;
             const duration = 1000;
-            playNote(midiNote, velocity, duration);
+            // With a sample, the GO:KEYS would be heard at the same time
+            if (!getLiveSampleId())
+                playNote(midiNote, velocity, duration);
 
             // Handled as if it was played on the physical keyboard
             const now = performance.now();
@@ -199,6 +205,16 @@ function manageMIDIMessage(message) {
 
 // Note played by the user: recorded, or given to the editor when no pattern is running
 function handleNoteOn(key: number, velocity: number, time: number) {
+    firstKey ??= key;
+
+    const sampleId = getLiveSampleId();
+    if (sampleId) {
+        liveVoices.get(key)?.stop(0);
+        const voice = startSample(sampleId, key, velocity, getLiveTime(time));
+        if (voice)
+            liveVoices.set(key, voice);
+    }
+
     if (transport)
         transport.noteOn?.(key, velocity, time);
     else
@@ -206,6 +222,9 @@ function handleNoteOn(key: number, velocity: number, time: number) {
 }
 
 function handleNoteOff(key: number, time: number) {
+    liveVoices.get(key)?.stop(getLiveTime(time));
+    liveVoices.delete(key);
+
     if (transport)
         transport.noteOff?.(key, time);
     else
@@ -273,12 +292,20 @@ const ROWS_PER_BAR = 16;
 
 const TICK_MS = 25;
 const LOOKAHEAD_MS = 100; // Messages are sent in advance, with a timestamp: the timer does not need to be precise
+const SAMPLE_LOOKAHEAD_MS = 400; // Longer, for the latency of the audio output
 const START_DELAY_MS = 150;
 const MAX_LATE_MS = 50; // After a slowdown (tab in the background), skip the late notes
 const NOTE_GAP_MS = 2; // So that a key can be played again on the row where it is released
 
-interface PatternNote { row: number; key: number; velocity: number; length: number; }
-interface PatternEvent { offset: number; key: number; velocity: number; } // velocity 0 = note off
+// sampleId: null for a note played by the GO:KEYS
+interface PatternNote { row: number; key: number; velocity: number; length: number; sampleId: string | null; }
+interface PatternEvent { offset: number; note: PatternNote; isOn: boolean; }
+
+// Plays the notes of a pattern, in advance
+interface NoteQueue {
+    tick: (now: number) => void;
+    stop: () => void;
+}
 
 interface Transport {
     helper: any;
@@ -290,21 +317,44 @@ interface Transport {
     stop: () => void;
     noteOn?: (key: number, velocity: number, time: number) => void; // Only when recording
     noteOff?: (key: number, time: number) => void;
+    sampleId?: string | null; // Sound being recorded
 }
 
 let transport: Transport | null = null;
 let isLooping = true;
-let audioContext: AudioContext | null = null;
+let sampleDelay = 0;
 let noteListener = null; // Pattern editor
+let editedSampleId: string | null = null;
+let firstKey: number | null = null;
+const liveVoices = new Map<number, Voice>(); // Samples played by the user: key => voice
 
-// null to stop listening
-export function setNoteListener(helper) {
+// null to stop listening. With a sample, the notes are also played by the computer
+export function setNoteListener(helper, sampleId: string | null) {
     noteListener = helper;
+    editedSampleId = helper ? sampleId : null;
+}
+
+// First key pressed since the last reset: the note of a sample being recorded
+export function getFirstKey() {
+    return firstKey;
+}
+
+export function resetFirstKey() {
+    firstKey = null;
+}
+
+// Sample to play with the keys pressed by the user
+function getLiveSampleId() {
+    return (transport ? transport.sampleId : editedSampleId) ?? null;
 }
 
 // Lets the user hear a modified note
-export function previewNote(key: number, velocity: number) {
-    if (!transport)
+export function previewNote(key: number, velocity: number, sampleId: string | null) {
+    if (transport)
+        return;
+    if (sampleId)
+        previewSample(sampleId, key, velocity, 0.3);
+    else
         playNote(key, velocity, 300);
 }
 
@@ -312,81 +362,69 @@ export function setLoop(value: boolean) {
     isLooping = value;
 }
 
-export function startPlayback(helper, notes: PatternNote[], bpm: number, loop: boolean) {
+// In ms, set by ear: the latency that the browser does not know
+export function setSampleDelay(value: number) {
+    sampleDelay = value;
+}
+
+export async function startPlayback(helper, notes: PatternNote[], bpm: number, loop: boolean) {
     stopTransport();
-    if (!output || notes.length === 0)
+    const hasSamples = notes.some(note => note.sampleId);
+    if (notes.length === 0 || (!output && !hasSamples))
         return false;
+
+    if (hasSamples)
+        await resumeAudio();
 
     isLooping = loop;
 
     const rowMs = getRowDuration(bpm);
-    const start = performance.now() + START_DELAY_MS;
-    const events = getPatternEvents(notes, rowMs);
-    const activeNotes = new Map<number, number>(); // key => time of the note on
-    let passStart = start;
-    let index = 0;
+    const start = performance.now() + getStartDelay(hasSamples);
+    const queues = createQueues(notes, rowMs, start, () => isLooping);
+    let passEnd = start + ROW_COUNT * rowMs;
 
     const tick = (now: number) => {
-        while (true) {
-            if (index === events.length) {
-                const passEnd = passStart + ROW_COUNT * rowMs;
-                if (!isLooping) {
-                    if (now >= passEnd)
-                        stopTransport();
-                    return;
-                }
-                passStart = passEnd;
-                index = 0;
-            }
-
-            const event = events[index];
-            const time = passStart + event.offset;
-            if (time > now + LOOKAHEAD_MS)
-                return;
-            index++;
-
-            if (event.velocity === 0) {
-                if (activeNotes.delete(event.key))
-                    sendNoteOff(event.key, time);
-            }
-            else if (time >= now - MAX_LATE_MS) {
-                activeNotes.set(event.key, time);
-                sendNoteOn(event.key, event.velocity, time);
-            }
-        }
+        if (hasSamples)
+            syncClock();
+        queues.forEach(queue => queue.tick(now));
+        if (now < passEnd)
+            return;
+        if (isLooping)
+            passEnd += ROW_COUNT * rowMs;
+        else
+            stopTransport();
     };
 
-    // Only the notes of the pattern: "All Notes Off" would also stop those played by hand
-    const stop = () => activeNotes.forEach((time, key) => sendNoteOff(key, Math.max(performance.now(), time + NOTE_GAP_MS)));
-
-    runTransport({ helper, rowMs, start, tick, stop });
+    runTransport({ helper, rowMs, start, tick, stop: () => queues.forEach(queue => queue.stop()) });
     return true;
 }
 
-export async function startRecording(helper, bpm: number) {
+// The other notes of the pattern are played during the recording
+export async function startRecording(helper, otherNotes: PatternNote[], sampleId: string | null, bpm: number) {
     stopTransport();
     if (!output)
         return false;
 
-    audioContext ??= new AudioContext();
-    // Without audio device, do not wait forever: record without the metronome
-    await Promise.race([audioContext.resume(), new Promise(resolve => setTimeout(resolve, 500))]);
+    await resumeAudio();
 
     // Disconnected in the meantime
     if (!output)
         return false;
 
     const rowMs = getRowDuration(bpm);
-    const start = performance.now() + START_DELAY_MS + ROWS_PER_BAR * rowMs; // One bar of count-in
+    const start = performance.now() + getStartDelay(true) + ROWS_PER_BAR * rowMs; // One bar of count-in
     const end = start + ROW_COUNT * rowMs;
+    const queues = createQueues(otherNotes, rowMs, start, () => false);
     const heldNotes = new Map<number, { row: number, velocity: number, time: number }>();
     let nextBeat = -ROWS_PER_BAR;
 
     const tick = (now: number) => {
-        while (nextBeat < ROW_COUNT && start + nextBeat * rowMs <= now + LOOKAHEAD_MS) {
-            playClick(start + nextBeat * rowMs, nextBeat % ROWS_PER_BAR === 0);
+        syncClock();
+        while (nextBeat < ROW_COUNT && start + nextBeat * rowMs <= now + SAMPLE_LOOKAHEAD_MS) {
+            playClick(getSyncedTime(start + nextBeat * rowMs), nextBeat % ROWS_PER_BAR === 0);
             nextBeat += ROWS_PER_BEAT;
         }
+        queues.forEach(queue => queue.tick(now));
         if (now >= end)
             stopTransport();
     };
@@ -417,10 +455,87 @@ export async function startRecording(helper, bpm: number) {
     const stop = () => {
         const time = Math.min(performance.now(), end);
         [...heldNotes.keys()].forEach(key => noteOff(key, time));
+        queues.forEach(queue => queue.stop());
     };
 
-    runTransport({ helper, rowMs, start, tick, stop, noteOn, noteOff });
+    runTransport({ helper, rowMs, start, tick, stop, noteOn, noteOff, sampleId });
     return true;
+}
+
+// Time to send the first notes
+function getStartDelay(hasAudio: boolean) {
+    return START_DELAY_MS + (hasAudio ? Math.min(getAudioLatency() * 1000, SAMPLE_LOOKAHEAD_MS) + Math.max(0, -sampleDelay) : 0);
+}
+
+// The GO:KEYS and the computer do not need the same advance
+function createQueues(notes: PatternNote[], rowMs: number, start: number, canLoop: () => boolean): NoteQueue[] {
+    const keyboardNotes = new Map<number, number>(); // key => time of the note on
+    const voices = new Map<string, Voice>();
+    const getVoiceId = (note: PatternNote) => `${note.sampleId} ${note.key}`;
+
+    const keyboardQueue = createQueue(notes.filter(note => !note.sampleId), rowMs, start, LOOKAHEAD_MS, canLoop, {
+        noteOn: (note, time) => {
+            keyboardNotes.set(note.key, time);
+            sendNoteOn(note.key, note.velocity, time);
+        },
+        noteOff: (note, time) => {
+            if (keyboardNotes.delete(note.key))
+                sendNoteOff(note.key, time);
+        },
+        // Only the notes of the pattern: "All Notes Off" would also stop those played by hand
+        stop: () => keyboardNotes.forEach((time, key) => sendNoteOff(key, Math.max(performance.now(), time + NOTE_GAP_MS)))
+    });
+
+    const sampleQueue = createQueue(notes.filter(note => note.sampleId), rowMs, start, SAMPLE_LOOKAHEAD_MS, canLoop, {
+        noteOn: (note, time) => {
+            const voice = startSample(note.sampleId, note.key, note.velocity, getSyncedTime(time + sampleDelay));
+            if (voice)
+                voices.set(getVoiceId(note), voice);
+        },
+        noteOff: (note, time) => {
+            voices.get(getVoiceId(note))?.stop(getSyncedTime(time + sampleDelay));
+            voices.delete(getVoiceId(note));
+        },
+        stop: stopSamples
+    });
+
+    return [keyboardQueue, sampleQueue];
+}
+
+interface QueueOutput {
+    noteOn: (note: PatternNote, time: number) => void;
+    noteOff: (note: PatternNote, time: number) => void;
+    stop: () => void;
+}
+
+function createQueue(notes: PatternNote[], rowMs: number, start: number, lookahead: number, canLoop: () => boolean, queueOutput: QueueOutput): NoteQueue {
+    const events = getPatternEvents(notes, rowMs);
+    let passStart = start;
+    let index = 0;
+
+    const tick = (now: number) => {
+        while (events.length > 0) {
+            if (index === events.length) {
+                if (!canLoop())
+                    return;
+                passStart += ROW_COUNT * rowMs;
+                index = 0;
+            }
+
+            const { offset, note, isOn } = events[index];
+            const time = passStart + offset;
+            if (time > now + lookahead)
+                return;
+            index++;
+
+            if (!isOn)
+                queueOutput.noteOff(note, time);
+            else if (time >= now - MAX_LATE_MS)
+                queueOutput.noteOn(note, time);
+        }
+    };
+
+    return { tick, stop: queueOutput.stop };
 }
 
 // Returns false if nothing was running
@@ -432,6 +547,7 @@ export function stopTransport() {
     transport = null;
     clearInterval(stopped.timer);
     stopped.stop();
+    liveVoices.clear();
     stopped.helper.invokeMethod('OnStopped');
     return true;
 }
@@ -470,30 +586,27 @@ function getRowDuration(bpm: number) {
 function getPatternEvents(notes: PatternNote[], rowMs: number): PatternEvent[] {
     return notes
         .flatMap(note => {
-            const nextRows = notes.filter(n => n.key === note.key && n.row > note.row).map(n => n.row);
+            const nextRows = notes.filter(n => n.sampleId === note.sampleId && n.key === note.key && n.row > note.row).map(n => n.row);
             const endRow = Math.min(note.row + note.length, ROW_COUNT, ...nextRows);
             return [
-                { offset: note.row * rowMs, key: note.key, velocity: note.velocity },
-                { offset: endRow * rowMs - NOTE_GAP_MS, key: note.key, velocity: 0 }
+                { offset: note.row * rowMs, note, isOn: true },
+                { offset: endRow * rowMs - NOTE_GAP_MS, note, isOn: false }
             ];
         })
         .sort((a, b) => a.offset - b.offset);
 }
 
-// Played by the computer: the keyboard would use the current tone. time is a performance.now() timestamp
+// Played by the computer: the keyboard would use the current tone
 function playClick(time: number, isAccent: boolean) {
-    const latency = audioContext.outputLatency || audioContext.baseLatency || 0;
-    const delay = (time - performance.now()) / 1000 - latency;
-    const startTime = audioContext.currentTime + Math.max(0, delay);
-
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
+    const context = getAudioContext();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
     oscillator.frequency.value = isAccent ? 1600 : 1000;
-    gain.gain.setValueAtTime(0.3, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.05);
-    oscillator.connect(gain).connect(audioContext.destination);
-    oscillator.start(startTime);
-    oscillator.stop(startTime + 0.05);
+    gain.gain.setValueAtTime(0.3, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(time);
+    oscillator.stop(time + 0.05);
 }
 
 // Do not leave notes playing on the keyboard when the page is closed

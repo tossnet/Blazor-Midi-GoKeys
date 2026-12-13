@@ -1,0 +1,80 @@
+@namespace Blazor.Midi.GoKeys.Pages
+
+<div class="box box-8 audio-panel" @ref="_panel">
+	<div class="audio-controls">
+		<label>
+			Audio input
+			<select class="input-select"
+					disabled="@(_state.IsRecording || _state.Inputs.Count == 0)"
+					value="@_state.InputId"
+					@onchange="OnInputChangedAsync">
+				@if (_state.InputId is null)
+				{
+					<option value="">-</option>
+				}
+				@foreach (var input in _state.Inputs)
+				{
+					<option @key="input.Id" value="@input.Id">@input.Name</option>
+				}
+			</select>
+		</label>
+
+		<div class="audio-buttons">
+			<GKButton Caption="record"
+					  ShowIndicator="true"
+					  IndicatorColor="IndicatorColor.Red"
+					  IsIndicatorOn="@_state.IsRecording"
+					  Disabled="@(!_state.IsOpen || _state.IsRecording)"
+					  OnClick="Record" />
+			<GKButton Caption="@(_state.IsRecording || _state.IsPlaying ? "stop" : "play")"
+					  ShowIndicator="true"
+					  IsIndicatorOn="@_state.IsPlaying"
+					  Disabled="@(!_state.IsRecording && !_state.HasTake)"
+					  OnClick="PlayOrStop" />
+			<GKButton Caption="download"
+					  title="Download the recording as a WAV file"
+					  Disabled="@(!_state.HasTake)"
+					  OnClick="Download" />
+			<GKButton Caption="sample"
+					  title="Use the recording as a sample in the tracker"
+					  Disabled="@(!_state.HasTake)"
+					  OnClick="CreateSampleAsync" />
+			@if (_state.Error is not null)
+			{
+				<GKButton Caption="retry"
+						  title="Open the audio input again"
+						  OnClick="@(() => OpenInputAsync(ConfigService.Config.AudioInputId))" />
+			}
+		</div>
+
+		@if ((_state.Error ?? _sampleMessage) is string message)
+		{
+			<p role="alert">@message</p>
+		}
+		else if (_state.HasTake && !_state.IsDownloaded)
+		{
+			<p>Download the recording to keep it: it is lost when the page is closed.</p>
+		}
+		else if (!_state.HasTake && !_state.IsRecording)
+		{
+			<p>Play your loudest notes: the level must stay below the red zone. Then press "record".</p>
+		}
+	</div>
+
+	@* Filled by AudioPanel.razor.ts *@
+	<div class="audio-view">
+		<div class="audio-levels"
+			 title="Input level. Click to reset the overload light"
+			 @onclick="@(() => _jsModule?.InvokeVoid("resetClip"))">
+			<div class="level"><div class="level-cover"></div></div>
+			<div class="level"><div class="level-cover"></div></div>
+		</div>
+		<div class="waveform">
+			<canvas role="img" aria-label="Waveform of the recording"></canvas>
+			<div class="playhead" hidden></div>
+		</div>
+		<div class="audio-time"></div>
+	</div>
+
+	<SampleList />
+</div>

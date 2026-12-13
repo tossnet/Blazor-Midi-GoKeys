@@ -1,0 +1,136 @@
+.audio-panel {
+    display: flex;
+    gap: 16px;
+}
+
+.audio-controls {
+    flex: 0 0 290px;
+}
+
+    .audio-controls p {
+        margin-top: 8px;
+    }
+
+.audio-buttons {
+    display: flex;
+    gap: 3px;
+    margin-top: 8px;
+}
+
+    .audio-buttons ::deep .gk-button:disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
+
+.input-select {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 4px;
+    background-color: #0d1e3e;
+    color: #8fc7ff;
+    border: 2px solid #223344;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 16px;
+    padding: 6px 10px;
+    box-shadow: inset 0 0 6px #0a1a2a;
+    cursor: pointer;
+}
+
+    .input-select:focus {
+        border-color: #2e5fa8;
+        box-shadow: 0 0 8px #2e5fa8;
+    }
+
+.audio-view {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    background-color: #0d1e3e;
+    border: 7px solid #181818;
+    padding: 8px;
+    gap: 8px;
+}
+
+.audio-levels {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    cursor: pointer;
+}
+
+/* From -60 to 0 dB: yellow from -12 dB, red from -3 dB */
+.level {
+    position: relative;
+    height: 10px;
+    padding-right: 14px;
+    background: linear-gradient(to right, #2fa860 80%, #e0c040 80% 95%, #e04040 95%) content-box, #181818;
+}
+
+    /* Overload light */
+    .level::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        width: 10px;
+        background-color: #3a1515;
+    }
+
+    .level.clipped::after {
+        background-color: #ff3030;
+    }
+
+/* Hides the colors beyond the level */
+.level-cover {
+    height: 100%;
+    width: 100%;
+    margin-left: auto;
+    background-color: #181818;
+}
+
+.waveform {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
+
+    .waveform canvas {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+    }
+
+.playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background-color: #ffffff;
+}
+
+.audio-time {
+    color: #a0c4ff;
+    font-family: 'Courier New', monospace;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+@media (max-width: 576px) {
+    .audio-panel {
+        flex-direction: column;
+    }
+
+    .audio-controls {
+        flex: none;
+    }
+
+    .audio-view {
+        flex: none;
+        height: 250px;
+    }
+}

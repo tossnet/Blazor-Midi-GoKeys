@@ -5,7 +5,7 @@ public class PatternEditorService(IAppConfigService configService, IPatternServi
     private const int MaxHistory = 100;
 
     // The lists of notes are replaced, never modified: the history only keeps the previous ones
-    private readonly List<(List<PatternNote> Notes, string? ToneNum)> _history = [];
+    private readonly List<(List<PatternNote> Notes, List<string?> TrackSamples, string? ToneNum)> _history = [];
     private Pattern? _historyPattern;
 
     public bool CanUndo => _history.Count > 0 && ReferenceEquals(_historyPattern, patternService.Selected);
@@ -17,12 +17,16 @@ public class PatternEditorService(IAppConfigService configService, IPatternServi
     {
         var pattern = patternService.GetOrCreate();
 
-        if (!moveSameKey && pattern.Notes.Any(n => n.Row == note.Row && n.Key == note.Key && n.Column != note.Column))
+        bool IsSameKey(PatternNote other) => other.Row == note.Row && other.Key == note.Key && other.Column != note.Column
+            && pattern.GetSampleId(other.Column) == pattern.GetSampleId(note.Column);
+
+        if (!moveSameKey && pattern.Notes.Any(IsSameKey))
             return "This note is already on the row, in another track.";
 
         if (pattern.Notes.Contains(note)) return null;
 
-        Apply(pattern, [.. pattern.Notes.Where(n => n.Row != note.Row || (n.Column != note.Column && n.Key != note.Key)), note]);
+        var others = pattern.Notes.Where(n => (n.Row, n.Column) != (note.Row, note.Column) && !IsSameKey(n));
+        Apply(pattern, [.. others, note], pattern.TrackSamples, pattern.ToneNum);
         return null;
     }
 
@@ -30,13 +34,50 @@ public class PatternEditorService(IAppConfigService configService, IPatternServi
 
     public void ClearColumn(int column) => RemoveAll(n => n.Column == column);
 
-    public void ReplaceNotes(Pattern pattern, List<PatternNote> notes, string? toneNum) => Apply(pattern, notes, toneNum);
+    public string? SetTrackSample(int column, string? sampleId)
+    {
+        var pattern = patternService.GetOrCreate();
+        if (pattern.GetSampleId(column) == sampleId) return null;
+
+        var otherKeys = pattern.Notes
+            .Where(n => n.Column != column && pattern.GetSampleId(n.Column) == sampleId)
+            .Select(n => (n.Row, n.Key))
+            .ToHashSet();
+        if (pattern.Notes.Any(n => n.Column == column && otherKeys.Contains((n.Row, n.Key))))
+            return "Another track of this sound already plays some of these notes.";
+
+        Apply(pattern, pattern.Notes, WithSample(pattern.TrackSamples, [column], sampleId), pattern.ToneNum);
+        return null;
+    }
+
+    public void ReplaceNotes(Pattern pattern, string? sampleId, List<PatternNote> notes, string? toneNum)
+    {
+        var columns = pattern.GetColumnsFor(sampleId);
+        notes = [.. Pattern.AssignColumns(notes).Where(n => n.Column < columns.Count).Select(n => n with { Column = columns[n.Column] })];
+
+        var others = pattern.Notes.Where(n => pattern.GetSampleId(n.Column) != sampleId);
+        Apply(pattern, [.. others, .. notes],
+            WithSample(pattern.TrackSamples, notes.Select(n => n.Column), sampleId),
+            sampleId is null ? toneNum : pattern.ToneNum);
+    }
+
+    private static List<string?> WithSample(List<string?> trackSamples, IEnumerable<int> columns, string? sampleId)
+    {
+        var samples = new string?[Pattern.MaxColumns];
+        trackSamples.CopyTo(samples);
+        foreach (var column in columns)
+        {
+            samples[column] = sampleId;
+        }
+
+        return [.. samples.Take(Array.FindLastIndex(samples, s => s is not null) + 1)];
+    }
 
     public void Undo()
     {
         if (!CanUndo) return;
 
-        (_historyPattern!.Notes, _historyPattern.ToneNum) = _history[^1];
+        (_historyPattern!.Notes, _historyPattern.TrackSamples, _historyPattern.ToneNum) = _history[^1];
         _history.RemoveAt(_history.Count - 1);
         configService.Save();
     }
@@ -45,12 +86,10 @@ public class PatternEditorService(IAppConfigService configService, IPatternServi
     {
         if (patternService.Selected is not Pattern pattern || !pattern.Notes.Any(predicate)) return;
 
-        Apply(pattern, [.. pattern.Notes.Where(n => !predicate(n))]);
+        Apply(pattern, [.. pattern.Notes.Where(n => !predicate(n))], pattern.TrackSamples, pattern.ToneNum);
     }
 
-    private void Apply(Pattern pattern, List<PatternNote> notes) => Apply(pattern, notes, pattern.ToneNum);
-
-    private void Apply(Pattern pattern, List<PatternNote> notes, string? toneNum)
+    private void Apply(Pattern pattern, List<PatternNote> notes, List<string?> trackSamples, string? toneNum)
     {
         if (!ReferenceEquals(pattern, _historyPattern))
         {
@@ -63,8 +102,9 @@ public class PatternEditorService(IAppConfigService configService, IPatternServi
             _history.RemoveAt(0);
         }
 
-        _history.Add((pattern.Notes, pattern.ToneNum));
+        _history.Add((pattern.Notes, pattern.TrackSamples, pattern.ToneNum));
         pattern.Notes = notes;
+        pattern.TrackSamples = trackSamples;
         pattern.ToneNum = toneNum;
         configService.Save();
     }

@@ -22,7 +22,7 @@ public interface IPatternTransportService
     bool IsLooping { get; set; }
 
     /// <summary>
-    /// Notes of the recording in progress, otherwise those of the active pattern.
+    /// Notes of the active pattern, with those of the recording in progress.
     /// </summary>
     IReadOnlyList<PatternNote> Notes { get; }
 
@@ -32,16 +32,17 @@ public interface IPatternTransportService
     event Action? Changed;
 
     /// <summary>
-    /// Returns false if it could not start: the keyboard is not connected.
+    /// Returns false if it could not start: the keyboard is not connected, and no track uses a sample.
     /// </summary>
     Task<bool> PlayAsync();
 
     /// <summary>
-    /// Replaces the notes of the active pattern, unless nothing is played.
+    /// Replaces the notes of one sound of the active pattern, unless nothing is played. The others are heard.
     /// Returns false if it could not start: the keyboard is not connected.
     /// </summary>
     /// <param name="tone">Tone in use, to recall it with the pattern</param>
-    Task<bool> RecordAsync(Tone? tone);
+    /// <param name="sampleId">Sound to record: a sample, or null for the GO:KEYS</param>
+    Task<bool> RecordAsync(Tone? tone, string? sampleId);
 
     void Stop();
 }

@@ -1,5 +1,6 @@
 li {
     display: flex;
+    scroll-margin-top: 22px; /* Headers of the tracks */
     width: max-content;
     min-width: 100%;
     white-space: pre;

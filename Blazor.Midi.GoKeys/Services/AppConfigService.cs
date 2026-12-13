@@ -108,11 +108,14 @@ public class AppConfigService(IJSInProcessRuntime js) : IAppConfigService
                 return $"it contains several lists named '{list.Name}'.";
         }
 
+        config.SampleDelay = Math.Clamp(config.SampleDelay, -AppConfig.MaxSampleDelay, AppConfig.MaxSampleDelay);
+
         names.Clear();
         foreach (var pattern in config.Patterns)
         {
             if (pattern is null || string.IsNullOrWhiteSpace(pattern.Name)
                 || pattern.Bpm is < Pattern.MinBpm or > Pattern.MaxBpm
+                || pattern.TrackSamples is null || pattern.TrackSamples.Count > Pattern.MaxColumns
                 || pattern.Notes is null || !pattern.Notes.All(IsValid))
                 return "it contains an invalid pattern.";
 

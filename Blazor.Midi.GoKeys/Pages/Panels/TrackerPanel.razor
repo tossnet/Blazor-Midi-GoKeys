@@ -1,9 +1,9 @@
 @namespace Blazor.Midi.GoKeys.Pages
 
 <div class="box tracker-controls">
-	@if (PatternService.Selected is Pattern selected)
-	{
-		<div class="tracker-pattern">
+	<div class="tracker-pattern">
+		@if (PatternService.Selected is Pattern selected)
+		{
 			<select class="pattern-select"
 					aria-label="Pattern"
 					value="@selected.Name"
@@ -13,18 +13,18 @@
 					<option @key="pattern" value="@pattern.Name">@pattern.Name</option>
 				}
 			</select>
-			<label>
-				BPM
-				<input class="number-input"
-					   type="number"
-					   min="@Pattern.MinBpm"
-					   max="@Pattern.MaxBpm"
-					   disabled="@IsRunning"
-					   @bind:get="selected.Bpm"
-					   @bind:set="PatternService.SetBpm" />
-			</label>
-		</div>
-	}
+		}
+		<label>
+			BPM
+			<input class="number-input"
+				   type="number"
+				   min="@Pattern.MinBpm"
+				   max="@Pattern.MaxBpm"
+				   disabled="@IsRunning"
+				   @bind:get="@(PatternService.Selected?.Bpm ?? Pattern.DefaultBpm)"
+				   @bind:set="PatternService.SetBpm" />
+		</label>
+	</div>
 
 	<div class="tracker-buttons">
 		<GKButton Caption="record"
@@ -63,6 +63,21 @@
 				  OnClick="DeletePattern" />
 	</div>
 
+	@if (HasSamples)
+	{
+		<label class="sample-delay" title="Increase it if you hear the samples before the GO:KEYS">
+			Sample delay
+			<input class="number-input"
+				   type="number"
+				   min="@(-AppConfig.MaxSampleDelay)"
+				   max="@AppConfig.MaxSampleDelay"
+				   step="5"
+				   @bind:get="ConfigService.Config.SampleDelay"
+				   @bind:set="SetSampleDelayAsync" />
+			ms
+		</label>
+	}
+
 	<p role="status">@GetMessage()</p>
 </div>
 
@@ -73,6 +88,15 @@
 			aria-label="Pattern: arrow keys to move, Delete to erase, Ctrl+Z to undo"
 			@ref="_grid"
 			@onkeydown="OnGridKeyDown">
+			<li class="track-headers">
+				@for (var i = 0; i < ColumnCount; i++)
+				{
+					var column = i;
+					<span class="track-header @(column == _cursorColumn ? "selected" : null)"
+						  title="@GetSoundName(GetSampleId(column))"
+						  @onclick="() => MoveCursor(_cursorRow, column)"><span>@(column + 1) @GetSoundName(GetSampleId(column))</span></span>
+				}
+			</li>
 			@foreach (var (row, notes) in GetRows())
 			{
 				<TrackerRow @key="row"
@@ -111,6 +135,23 @@
 		@if (!IsRunning)
 		{
 			<h3>Row @_cursorRow.ToString("00"), track @(_cursorColumn + 1)</h3>
+
+			<div class="note-setting">
+				<label>
+					<span>Sound</span>
+					<select class="pattern-select" @bind:get="@(CurrentSampleId ?? string.Empty)" @bind:set="SetTrackSample">
+						<option value="">@GetSoundName(null)</option>
+						@foreach (var sample in SampleService.Samples)
+						{
+							<option @key="sample.Id" value="@sample.Id">@sample.Name</option>
+						}
+						@if (CurrentSampleId is string missingId && SampleService.Find(missingId) is null)
+						{
+							<option value="@missingId">@GetSoundName(missingId)</option>
+						}
+					</select>
+				</label>
+			</div>
 
 			@if (CurrentNote is PatternNote note)
 			{

@@ -1,0 +1,79 @@
+.sample-list {
+    box-sizing: border-box;
+    flex: 0 0 300px;
+    max-height: 100%;
+    overflow-y: auto;
+}
+
+    .sample-list h3 {
+        margin-bottom: 8px;
+    }
+
+.sample {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+    background-color: #0d1e3e;
+    border: 2px solid #181818;
+    border-radius: 6px;
+}
+
+    .sample button {
+        min-width: 34px;
+        min-height: 34px;
+        background: none;
+        border: none;
+        color: #8fc7ff;
+        font-family: inherit;
+        font-size: 14px;
+        cursor: pointer;
+        touch-action: manipulation;
+    }
+
+        .sample button:hover:enabled {
+            background-color: #ffffff42;
+        }
+
+        .sample button:disabled {
+            opacity: 0.4;
+            cursor: default;
+        }
+
+    .sample .sample-name {
+        flex: 1;
+        min-width: 0;
+        padding: 0 8px;
+        color: white;
+        font-size: 16px;
+        text-align: left;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+.sample-settings {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding-left: 8px;
+    color: #a0c4ff;
+}
+
+    .sample-settings strong {
+        flex: 0 0 32px;
+        text-align: center;
+    }
+
+    .sample-settings input {
+        flex: 1;
+        min-width: 0;
+        margin: 0 8px;
+    }
+
+@media (max-width: 576px) {
+    .sample-list {
+        flex: none;
+        max-height: none;
+    }
+}

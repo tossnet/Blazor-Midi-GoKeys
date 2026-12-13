@@ -8,6 +8,7 @@ namespace Blazor.Midi.GoKeys.Models;
 public class AppConfig
 {
     public const int CurrentVersion = 1;
+    public const int MaxSampleDelay = 100;
 
     /// <summary>
     /// Required, so that an unrelated JSON file is not taken for an empty configuration.
@@ -28,6 +29,16 @@ public class AppConfig
 
     [JsonRequired]
     public List<ToneList> ToneLists { get; set; } = [];
+
+    /// <summary>
+    /// Audio input chosen in this browser (deviceId), null for an automatic choice
+    /// </summary>
+    public string? AudioInputId { get; set; }
+
+    /// <summary>
+    /// Delay of the samples compared to the GO:KEYS, in ms. Negative to play them earlier.
+    /// </summary>
+    public int SampleDelay { get; set; }
 
     /// <summary>
     /// Name of the active pattern

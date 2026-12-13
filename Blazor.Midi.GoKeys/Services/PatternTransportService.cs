@@ -13,6 +13,9 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
     private IJSInProcessObjectReference? _jsModule;
     private Pattern? _pattern;
     private string? _recordedToneNum;
+    private string? _recordedSampleId;
+    private List<int> _recordedColumns = [];
+    private List<PatternNote> _otherNotes = [];
     private List<PatternNote> _recordedNotes = [];
     private bool _isLooping = true;
 
@@ -41,7 +44,7 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
     }
 
     public IReadOnlyList<PatternNote> Notes
-        => State == TransportState.Recording ? _recordedNotes : _patternService.Selected?.Notes ?? [];
+        => State == TransportState.Recording ? [.. _otherNotes, .. _recordedNotes] : _patternService.Selected?.Notes ?? [];
 
     public event Action? Changed;
 
@@ -50,20 +53,31 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
         if (State != TransportState.Stopped || _patternService.Selected is not Pattern pattern) return true;
 
         return await StartAsync(TransportState.Playing, pattern,
-            module => ValueTask.FromResult(module.Invoke<bool>("startPlayback", _dotNetRef, pattern.Notes, pattern.Bpm, IsLooping)));
+            module => module.InvokeAsync<bool>("startPlayback", _dotNetRef, GetPlayedNotes(pattern, pattern.Notes), pattern.Bpm, IsLooping));
     }
 
-    public async Task<bool> RecordAsync(Tone? tone)
+    public async Task<bool> RecordAsync(Tone? tone, string? sampleId)
     {
         if (State != TransportState.Stopped) return true;
 
         var pattern = _patternService.GetOrCreate();
         _recordedNotes = [];
         _recordedToneNum = tone?.Num;
+        _recordedSampleId = sampleId;
+        _recordedColumns = pattern.GetColumnsFor(sampleId);
+        _otherNotes = [.. pattern.Notes.Where(n => pattern.GetSampleId(n.Column) != sampleId)];
 
         return await StartAsync(TransportState.Recording, pattern,
-            module => module.InvokeAsync<bool>("startRecording", _dotNetRef, pattern.Bpm));
+            module => module.InvokeAsync<bool>("startRecording", _dotNetRef, GetPlayedNotes(pattern, _otherNotes), sampleId, pattern.Bpm));
     }
+
+    /// <summary>
+    /// Notes for Home.razor.ts, which does not know the tracks
+    /// </summary>
+    private static List<PlayedNote> GetPlayedNotes(Pattern pattern, List<PatternNote> notes)
+        => [.. notes.Select(n => new PlayedNote(n.Row, n.Key, n.Velocity, n.Length, pattern.GetSampleId(n.Column)))];
+
+    private record PlayedNote(int Row, int Key, int Velocity, int Length, string? SampleId);
 
     public void Stop() => _jsModule?.InvokeVoid("stopTransport");
 
@@ -78,6 +92,7 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
         {
             // Same URL as in Home: it is the same module instance, with the connected keyboard
             _jsModule ??= await _js.InvokeAsync<IJSInProcessObjectReference>("import", "./Pages/Home.razor.js");
+            _jsModule.InvokeVoid("setSampleDelay", _configService.Config.SampleDelay);
             isStarted = await start(_jsModule);
         }
         finally
@@ -107,10 +122,10 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
         // Two quick strokes of a key can fall on the same row
         if (_recordedNotes.Any(n => n.Row == note.Row && n.Key == note.Key)) return;
 
-        var column = _recordedNotes.Count(n => n.Row == note.Row);
-        if (column == Pattern.MaxColumns) return;
+        var index = _recordedNotes.Count(n => n.Row == note.Row);
+        if (index == _recordedColumns.Count) return;
 
-        _recordedNotes.Add(note with { Column = column });
+        _recordedNotes.Add(note with { Column = _recordedColumns[index] });
         Changed?.Invoke();
     }
 
@@ -124,7 +139,7 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
 
         if (wasRecording && _recordedNotes.Count > 0)
         {
-            _editorService.ReplaceNotes(_pattern!, Pattern.AssignColumns(_recordedNotes), _recordedToneNum);
+            _editorService.ReplaceNotes(_pattern!, _recordedSampleId, _recordedNotes, _recordedToneNum);
         }
 
         Changed?.Invoke();

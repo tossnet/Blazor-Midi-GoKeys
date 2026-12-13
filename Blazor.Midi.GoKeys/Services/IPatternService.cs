@@ -32,7 +32,7 @@ public interface IPatternService
     void Select(string name);
 
     /// <summary>
-    /// Changes the tempo of the active pattern, within the allowed range.
+    /// Changes the tempo of the active pattern, within the allowed range. Creates a pattern if there is none.
     /// </summary>
     void SetBpm(int bpm);
 }

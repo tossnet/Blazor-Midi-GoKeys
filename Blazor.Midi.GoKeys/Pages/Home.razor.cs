@@ -10,6 +10,7 @@ public partial class Home : IDisposable
     [Inject] private IToneService ToneService { get; set; } = default!;
     [Inject] private IAppConfigService ConfigService { get; set; } = default!;
     [Inject] private IToneListService ToneListService { get; set; } = default!;
+    [Inject] private ISampleService SampleService { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
 
     private IJSInProcessObjectReference? JsModule { get; set; } = default!;
@@ -48,6 +49,10 @@ public partial class Home : IDisposable
         [nameof(SettingsPanel)] = new ComponentMetadata()
         {
             Type = typeof(SettingsPanel),
+        },
+        [nameof(AudioPanel)] = new ComponentMetadata()
+        {
+            Type = typeof(AudioPanel),
         }
     };
 
@@ -83,6 +88,7 @@ public partial class Home : IDisposable
         _dotNetRef = DotNetObjectReference.Create(this);
         JsModule.InvokeVoid("setOnStateChangeCallback", _dotNetRef);
 
+        await SampleService.InitializeAsync();
         await ToneService.InitializeAsync();
         _categories = ToneService.GetCategories();
 

@@ -1,0 +1,35 @@
+@namespace Blazor.Midi.GoKeys.Pages
+
+<div class="sample-list">
+	<h3>Samples</h3>
+
+	@if (SampleService.Error is string error)
+	{
+		<p role="alert">@error</p>
+	}
+
+	@if (SampleService.Samples.Count == 0)
+	{
+		<p>Record one note, then press "sample". You can then play it in a track of the tracker (f2).</p>
+	}
+
+	@foreach (var sample in SampleService.Samples)
+	{
+		<div @key="sample.Id" class="sample">
+			<button class="sample-name" title="Play" @onclick="() => SampleService.PlayAsync(sample)">▶ @sample.Name</button>
+			<button title="Rename" @onclick="() => RenameAsync(sample)">✎</button>
+			<button title="Delete" @onclick="() => DeleteAsync(sample)">×</button>
+			<div class="sample-settings">
+				<span title="Note played in the recording">Note</span>
+				<button title="Octave down" disabled="@(sample.RootKey < 12)" @onclick="() => TransposeAsync(sample, -12)">−12</button>
+				<button title="Semitone down" disabled="@(sample.RootKey < 1)" @onclick="() => TransposeAsync(sample, -1)">−1</button>
+				<strong>@TrackerRow.GetNoteName(sample.RootKey)</strong>
+				<button title="Semitone up" disabled="@(sample.RootKey > 126)" @onclick="() => TransposeAsync(sample, 1)">+1</button>
+				<button title="Octave up" disabled="@(sample.RootKey > 115)" @onclick="() => TransposeAsync(sample, 12)">+12</button>
+				<input type="range" min="0" max="100" title="Volume" aria-label="Volume"
+					   @bind:get="sample.Volume"
+					   @bind:set="volume => SampleService.UpdateAsync(sample with { Volume = volume })" />
+			</div>
+		</div>
+	}
+</div>

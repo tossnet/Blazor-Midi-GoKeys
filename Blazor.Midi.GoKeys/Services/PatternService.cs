@@ -55,9 +55,7 @@ public class PatternService(IAppConfigService configService) : IPatternService
 
     public void SetBpm(int bpm)
     {
-        if (Selected is not Pattern pattern) return;
-
-        pattern.Bpm = Math.Clamp(bpm, Pattern.MinBpm, Pattern.MaxBpm);
+        GetOrCreate().Bpm = Math.Clamp(bpm, Pattern.MinBpm, Pattern.MaxBpm);
         configService.Save();
     }
 
