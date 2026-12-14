@@ -5,7 +5,7 @@ li {
     min-width: 100%;
     white-space: pre;
     font-size: 18px;
-    line-height: 1.2;
+    line-height: 22px; /* Whole number: otherwise the rows are not all aligned with the bar */
     letter-spacing: 1px;
     color: #7f9fd0;
 }
@@ -15,8 +15,8 @@ li {
         color: #a0c4ff;
     }
 
+    /* Its background is the bar of TrackerPanel */
     li.current {
-        background-color: #a0c4ff;
         color: #0d1e3e;
     }
 

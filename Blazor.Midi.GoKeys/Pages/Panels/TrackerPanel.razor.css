@@ -137,9 +137,11 @@
 .channel-list {
     height: 100%;
     box-sizing: border-box;
-    overflow: auto;
-    /* Otherwise the width of the grid ignores the scrollbar */
-    scrollbar-gutter: stable;
+    /* Over the bar */
+    position: relative;
+    /* Vertically, TrackerPanel.razor.ts moves the pattern row by row */
+    overflow: auto hidden;
+    touch-action: pan-x;
     list-style-type: none;
     padding: 2px;
     font-family: 'Courier New', monospace;
@@ -159,6 +161,21 @@
     box-sizing: border-box;
     background-color: #0d1e3e;
     font-size: 18px;
+}
+
+/* Same height as a row of TrackerRow, in the middle of the space below the headers */
+.current-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 22px;
+    background-color: #a0c4ff;
+}
+
+/* Enough to bring the first and the last rows on the bar */
+.spacer {
+    height: 50%;
 }
 
 /* Same width as a cell of TrackerRow: 6 characters */

@@ -9,6 +9,7 @@ let dotNetHelper = null;
 
 export function setOnStateChangeCallback(dotnetRef) {
     dotNetHelper = dotnetRef;
+    listenPianoKeys(); // Even without keyboard, the piano can play the samples
 }
 
 export async function connectMIDI() {
@@ -43,8 +44,6 @@ export async function connectMIDI() {
                 manageMIDIMessage(message);
             };
         });
-
-        listenPianoKeys();
     }
     midiAccess.outputs.forEach((out) => {
         console.info('🎹 output', out && out.name);
@@ -71,39 +70,78 @@ export function connectSimulatedMIDI() {
             Math.max(0, timestamp - performance.now())),
         close: async () => { }
     };
-    listenPianoKeys();
     return true;
 }
 
-// The handler reference is stable, so reconnecting does not register it twice
-function listenPianoKeys() {
-    // A single event for a touch, unlike touchstart + mousedown
-    document.addEventListener('pointerdown', handlePianoKeyInteraction);
+// ---------- On-screen piano ----------
+
+interface PianoPress { element: HTMLElement; key: number; sampleId: string | null; }
+
+const pianoPresses = new Map<number, PianoPress>(); // One per finger: pointerId => key
+let pianoSampleId: string | null = null;
+
+// Sample played by the piano, null for the GO:KEYS
+export function setPianoSample(sampleId: string | null) {
+    pianoSampleId = sampleId;
 }
 
-function handlePianoKeyInteraction(event: Event) {
-    const target = event.target as HTMLElement;
-    if (target && target.classList.contains('piano-key')) {
-        const note = target.dataset?.note;
-        if (note && output) {
-            console.log(`🎹 Piano key ${event.type}: ${note}`);
-            const midiNote = noteNameToMidi(note, 4);
-            const velocity = 100;
-            const duration = 1000;
-            // With a sample, the GO:KEYS would be heard at the same time
-            if (!getLiveSampleId())
-                playNote(midiNote, velocity, duration);
+// The handler references are stable, so they are not registered twice
+function listenPianoKeys() {
+    // A single event for a touch, unlike touchstart + mousedown
+    document.addEventListener('pointerdown', pressPianoKey);
+    document.addEventListener('pointerup', releasePianoKey);
+    document.addEventListener('pointercancel', releasePianoKey);
+}
 
-            // Handled as if it was played on the physical keyboard
-            const now = performance.now();
-            handleNoteOn(midiNote, velocity, now);
-            handleNoteOff(midiNote, now + duration);
-        }
-    }
+function pressPianoKey(event: PointerEvent) {
+    const element = event.target as HTMLElement;
+    if (event.button !== 0 || !element?.classList?.contains('piano-key'))
+        return;
+
+    // The sound being recorded does not change, even if the tracker is closed
+    const sampleId = (transport?.noteOn ? transport.sampleId : pianoSampleId) ?? null;
+    if (!sampleId && !output)
+        return;
+
+    releasePianoKey(event);
+
+    // To know when the mouse is released, even outside the window
+    element.setPointerCapture(event.pointerId);
+    element.classList.add('pressed');
+
+    const key = Number(element.dataset.note);
+    const velocity = 100;
+    const now = performance.now();
+    pianoPresses.set(event.pointerId, { element, key, sampleId });
+
+    // With a sample, the GO:KEYS would be heard at the same time
+    if (!sampleId)
+        sendNoteOn(key, velocity, now);
+
+    // Then handled as if it was played on the physical keyboard
+    handleNoteOn(key, velocity, now, sampleId);
+}
+
+function releasePianoKey({ pointerId }: { pointerId: number }) {
+    const press = pianoPresses.get(pointerId);
+    if (!press)
+        return;
+    pianoPresses.delete(pointerId);
+    press.element.classList.remove('pressed');
+
+    const now = performance.now();
+    if (!press.sampleId)
+        sendNoteOff(press.key, now);
+    handleNoteOff(press.key, now);
+}
+
+function releasePianoKeys() {
+    [...pianoPresses.keys()].forEach(pointerId => releasePianoKey({ pointerId }));
 }
 
 export async function disconnectMIDI() {
     try {
+        releasePianoKeys();
         if (stopTransport()) {
             // The last messages were sent in advance: let them go
             await new Promise(resolve => setTimeout(resolve, LOOKAHEAD_MS + 50));
@@ -194,7 +232,7 @@ function manageMIDIMessage(message) {
     // "Note On" event (key pressed). With a velocity of 0, it is a "Note Off"
     if (status >= 144 && status < 160 && velocity > 0) {
         console.log(`🎹 Key pressed: ${key}, Velocity: ${velocity}`);
-        handleNoteOn(key, velocity, message.timeStamp);
+        handleNoteOn(key, velocity, message.timeStamp, getLiveSampleId());
     }
     // "Note Off" event (key released)
     else if (status >= 128 && status < 160) {
@@ -204,11 +242,14 @@ function manageMIDIMessage(message) {
 }
 
 // Note played by the user: recorded, or given to the editor when no pattern is running
-function handleNoteOn(key: number, velocity: number, time: number) {
+function handleNoteOn(key: number, velocity: number, time: number, sampleId: string | null) {
     firstKey ??= key;
 
-    const sampleId = getLiveSampleId();
     if (sampleId) {
+        // Not resumeAudio(): the note would be late
+        if (getAudioContext().state !== 'running')
+            getAudioContext().resume();
+
         liveVoices.get(key)?.stop(0);
         const voice = startSample(sampleId, key, velocity, getLiveTime(time));
         if (voice)
@@ -252,35 +293,6 @@ function playNote(note = 60, velocity = 127, duration = 500, startTime = perform
 
     // Note off after `duration` milliseconds
     sendNoteOff(note, startTime + duration);
-}
-
-// Fonction pour convertir le nom de note en numéro MIDI
-// Un suffixe donne le rang de l'octave sur le clavier affiché : 'C' = 1re octave, 'C2' = 2e octave
-function noteNameToMidi(noteName: string, octave: number = 4): number {
-    const noteMap: { [key: string]: number } = {
-        'C': 0,
-        'C#': 1,
-        'D': 2,
-        'D#': 3,
-        'E': 4,
-        'F': 5,
-        'F#': 6,
-        'G': 7,
-        'G#': 8,
-        'A': 9,
-        'A#': 10,
-        'B': 11
-    };
-
-    const [, name, rank] = noteName.toUpperCase().match(/^([A-G]#?)(\d*)$/) ?? [];
-    const noteValue = noteMap[name];
-    if (noteValue === undefined) {
-        console.warn(`🎹 Note inconnue: ${noteName}`);
-        return 60; // C4 par défaut
-    }
-
-    const octaveOffset = rank ? Number(rank) - 1 : 0;
-    return (octave + octaveOffset + 1) * 12 + noteValue;
 }
 
 // ---------- Patterns: recording and playback ----------
@@ -343,7 +355,7 @@ export function resetFirstKey() {
     firstKey = null;
 }
 
-// Sample to play with the keys pressed by the user
+// Sample to play with the keys of the GO:KEYS
 function getLiveSampleId() {
     return (transport ? transport.sampleId : editedSampleId) ?? null;
 }
@@ -610,4 +622,7 @@ function playClick(time: number, isAccent: boolean) {
 }
 
 // Do not leave notes playing on the keyboard when the page is closed
-window.addEventListener('pagehide', () => stopTransport());
+window.addEventListener('pagehide', () => {
+    releasePianoKeys();
+    stopTransport();
+});

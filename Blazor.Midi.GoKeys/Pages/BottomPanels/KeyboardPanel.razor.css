@@ -1,78 +1,104 @@
-#keyboard {
-    height: 15.25rem;
-    width: 41rem;
-    margin: 0.5rem auto;
-    position: relative;
-    border: 1px solid var(--keyboard-border);
-    border-radius: 1rem;
-    background-color: var(--keyboard);
-    box-shadow: 0 0 50px var(--black-50) inset, 0 1px var(--keyboard-shadow) inset, 0 5px 15px var(--black-50);
+.keyboard-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
 }
 
-    #keyboard li:first-child {
-        border-radius: 5px 0 5px 5px;
-    }
-
-    #keyboard li:last-child {
-        border-radius: 0 5px 5px 5px;
-    }
-
-.white,
-.black {
-    position: relative;
-    float: left;
-    display: flex;
-    justify-content: center;
-    align-items: flex-end;
-    padding: 0.5rem 0;
-    user-select: none;
+/* Scrollbar of the piano, big enough for a finger: the keys cannot be used to scroll */
+.key-scroll {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: none;
+    width: 100%;
+    height: 28px;
+    background: var(--theme-scroll-track);
+    border-radius: 6px;
     cursor: pointer;
 }
 
+    .key-scroll[hidden] {
+        display: none;
+    }
+
+    .key-scroll::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: var(--thumb-width, 50%);
+        height: 28px;
+        background: var(--theme-scroll-thumb);
+        border: 2px solid var(--theme-scroll-track);
+        border-radius: 6px;
+    }
+
+    .key-scroll::-moz-range-thumb {
+        box-sizing: border-box;
+        width: var(--thumb-width, 50%);
+        height: 28px;
+        background: var(--theme-scroll-thumb);
+        border: 2px solid var(--theme-scroll-track);
+        border-radius: 6px;
+    }
+
+    .key-scroll:focus-visible {
+        outline: 2px solid #8fc7ff;
+    }
+
+.keys {
+    /* 36 white keys: all of them when the screen is wide enough */
+    --key-width: max(48px, 100% / 36);
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+
+.white,
+.black {
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    padding-bottom: 6px;
+    /* Playing does not scroll the piano */
+    touch-action: none;
+}
+
 .white {
-    height: 12.5rem;
-    width: 3.5rem;
+    flex: 0 0 var(--key-width);
+    height: 100%;
     z-index: 1;
     border-left: 1px solid hsl(0, 0%, 73%);
     border-bottom: 1px solid hsl(0, 0%, 73%);
     border-radius: 0 0 5px 5px;
-    box-shadow: -1px 0 0 var(--white-80) inset, 0 0 5px hsl(0, 0%, 80%) inset, 0 0 3px var(--black-20);
+    box-shadow: -1px 0 0 hsla(0, 0%, 100%, 0.8) inset, 0 0 5px hsl(0, 0%, 80%) inset;
     background: linear-gradient(to bottom, hsl(0, 0%, 93%) 0%, white 100%);
-    color: var(--black-30);
+    color: hsl(0, 0%, 40%);
+    font-size: 13px;
 }
 
-    .white:active {
-        border-top: 1px solid hsl(0, 0%, 47%);
-        border-left: 1px solid hsl(0, 0%, 60%);
-        border-bottom: 1px solid hsl(0, 0%, 60%);
-        box-shadow: 2px 0 3px var(--black-10) inset, -5px 5px 20px var(--black-20) inset, 0 0 3px var(--black-20);
-        background: linear-gradient(to bottom, white 0%, hsl(0, 0%, 91%) 100%);
-        outline: none;
+    /* Set by Home.razor.ts: :active is limited to one finger */
+    .white.pressed {
+        box-shadow: 2px 0 3px hsla(0, 0%, 0%, 0.1) inset, -5px 5px 20px hsla(0, 0%, 0%, 0.2) inset;
+        background: linear-gradient(to bottom, white 0%, hsl(0, 0%, 85%) 100%);
     }
 
+/* Takes no room: between two white keys, above them */
 .black {
-    height: 8rem;
-    width: 2rem;
-    margin: 0 0 0 -1rem;
+    --black-width: calc(var(--key-width) * 0.58);
+    flex: 0 0 var(--black-width);
+    margin: 0 calc(var(--black-width) / -2);
+    height: 62%;
     z-index: 2;
     border: 1px solid black;
     border-radius: 0 0 3px 3px;
-    box-shadow: -1px -1px 2px var(--white-20) inset, 0 -5px 2px 3px var(--black-60) inset, 0 2px 4px var(--black-50);
+    box-shadow: -1px -1px 2px hsla(0, 0%, 100%, 0.2) inset, 0 -5px 2px 3px hsla(0, 0%, 0%, 0.6) inset, 0 2px 4px hsla(0, 0%, 0%, 0.5);
     background: linear-gradient(45deg, hsl(0, 0%, 13%) 0%, hsl(0, 0%, 33%) 100%);
-    color: var(--white-50);
 }
 
-    .black:active {
-        box-shadow: -1px -1px 2px var(--white-20) inset, 0 -2px 2px 3px var(--black-60) inset, 0 1px 2px var(--black-50);
-        background: linear-gradient( to right, hsl(0, 0%, 27%) 0%, hsl(0, 0%, 13%) 100% );
-        outline: none;
+    .black.pressed {
+        box-shadow: -1px -1px 2px hsla(0, 0%, 100%, 0.2) inset, 0 -2px 2px 3px hsla(0, 0%, 0%, 0.6) inset;
+        background: linear-gradient(to right, hsl(0, 0%, 40%) 0%, hsl(0, 0%, 20%) 100%);
     }
-
-
-.offset {
-    margin: 0 0 0 -1rem;
-}
-
-.offset-right {
-    margin-right: 0.1rem;
-}

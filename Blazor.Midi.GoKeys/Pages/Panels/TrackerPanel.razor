@@ -88,6 +88,8 @@
 
 <div class="box box-8 tracker-pattern-view">
 	<div class="channel-screen">
+		@* Never moves: the pattern scrolls over it *@
+		<div class="current-bar"></div>
 		<ol class="channel-list"
 			tabindex="0"
 			aria-label="Pattern: arrow keys to move, Delete to erase, Ctrl+Z to undo"
@@ -102,15 +104,18 @@
 						  @onclick="() => MoveCursor(_cursorRow, column)"><span>@(column + 1) @GetSoundName(GetSampleId(column))</span></span>
 				}
 			</li>
+			@* So that the first and the last rows can also be in the middle *@
+			<li class="spacer" aria-hidden="true"></li>
 			@foreach (var (row, notes) in GetRows())
 			{
 				<TrackerRow @key="row"
 							Row="row"
 							Notes="notes"
-							IsCurrent="@(row == Transport.Row)"
+							IsCurrent="@(row == CurrentRow)"
 							CursorColumn="@(!IsRunning && row == _cursorRow ? _cursorColumn : null)"
 							OnCellClick="OnCellClick" />
 			}
+			<li class="spacer" aria-hidden="true"></li>
 		</ol>
 	</div>
 

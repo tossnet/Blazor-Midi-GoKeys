@@ -1,23 +1,20 @@
-﻿@namespace Blazor.Midi.GoKeys.Pages
+@namespace Blazor.Midi.GoKeys.Pages
 
-<div class="box box-9">
-	<div id="keyboard">
-		<div class="piano-key white" data-note="C"></div>
-		<div class="piano-key black" data-note="C#"></div>
-		<div class="piano-key white offset" data-note="D"></div>
-		<div class="piano-key black" data-note="D#"></div>
-		<div class="piano-key white offset offset-right" data-note="E"></div>
-		<div class="piano-key white" data-note="F"></div>
-		<div class="piano-key black" data-note="F#"></div>
-		<div class="piano-key white offset" data-note="G"></div>
-		<div class="piano-key black" data-note="G#"></div>
-		<div class="piano-key white offset" data-note="A"></div>
-		<div class="piano-key black" data-note="A#"></div>
-		<div class="piano-key white offset offset-right" data-note="B"></div>
-		<div class="piano-key white" data-note="C2"></div>
-		<div class="piano-key black" data-note="C#2"></div>
-		<div class="piano-key white offset" data-note="D2"></div>
-		<div class="piano-key black" data-note="D#2"></div>
-		<div class="piano-key white offset" data-note="E2"></div>
+<div class="box box-9 keyboard-panel">
+	<input class="key-scroll"
+		   type="range"
+		   min="0"
+		   step="any"
+		   aria-label="Part of the piano displayed"
+		   @ref="_scrollBar" />
+
+	@* Played by Home.razor.ts *@
+	<div class="keys" @ref="_keys">
+		@for (var key = FirstKey; key <= LastKey; key++)
+		{
+			<div @key="key" class="piano-key @(IsBlack(key) ? "black" : "white")" data-note="@key">
+				@(key % 12 == 0 ? TrackerRow.GetNoteName(key) : null)
+			</div>
+		}
 	</div>
 </div>

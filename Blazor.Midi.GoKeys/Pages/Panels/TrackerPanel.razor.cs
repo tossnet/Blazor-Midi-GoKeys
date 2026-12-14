@@ -29,9 +29,15 @@ public partial class TrackerPanel : IDisposable
 
     private bool IsRunning => Transport.State != TransportState.Stopped;
 
-    private int? _scrolledRow;
+    /// <summary>
+    /// Row in the middle of the grid: the one being played (the first one during the count-in), or the one of the cursor
+    /// </summary>
+    private int CurrentRow => IsRunning ? Math.Max(0, Transport.Row ?? 0) : _cursorRow;
+
+    private int? _centeredRow;
     private bool _isStartRefused;
 
+    private IJSInProcessObjectReference? _module;
     private IJSInProcessObjectReference? _midiModule;
     private DotNetObjectReference<TrackerPanel>? _dotNetRef;
     private ElementReference _grid;
@@ -47,6 +53,8 @@ public partial class TrackerPanel : IDisposable
     private int _chordColumn;
 
     private string? _listenedSampleId;
+    private string? _pianoSampleId;
+    private bool _isDisposed;
 
     /// <summary />
     private PatternNote? CurrentNote => EditorService.GetNote(_cursorRow, _cursorColumn);
@@ -106,14 +114,10 @@ public partial class TrackerPanel : IDisposable
     /// <summary />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (Transport.Row != _scrolledRow)
+        if (CurrentRow != _centeredRow)
         {
-            _scrolledRow = Transport.Row;
-
-            if (_scrolledRow >= 0)
-            {
-                ScrollTo(".channel-list .current");
-            }
+            _centeredRow = CurrentRow;
+            _module?.InvokeVoid("centerCurrentRow", _grid);
         }
 
         if (_isEditing && _listenedSampleId != CurrentSampleId)
@@ -121,24 +125,44 @@ public partial class TrackerPanel : IDisposable
             ListenToNotes();
         }
 
+        UpdatePianoSound();
+
         if (_scrollToCursor)
         {
             _scrollToCursor = false;
-            ScrollTo(".channel-list .cursor");
+            ScrollToCursor();
         }
 
         if (firstRender)
         {
-            await using var module = await ImportModuleAsync();
-            await module.InvokeVoidAsync("preventGridScroll", _grid);
+            var module = await GetModuleAsync();
+            _dotNetRef ??= DotNetObjectReference.Create(this);
+            module.InvokeVoid("initGrid", _grid, _dotNetRef);
+
+            await GetMidiModuleAsync();
+            UpdatePianoSound();
         }
     }
 
-    /// <summary />
-    private void ScrollTo(string selector)
+    /// <summary>
+    /// The on-screen piano plays the sound of the track
+    /// </summary>
+    private void UpdatePianoSound()
     {
-        using var item = js.Invoke<IJSInProcessObjectReference>("document.querySelector", selector);
-        item.InvokeVoid("scrollIntoView", new { block = "nearest", inline = "nearest" });
+        // The panel can be closed while the module is loading
+        if (_isDisposed || _midiModule is null || _pianoSampleId == CurrentSampleId) return;
+
+        _pianoSampleId = CurrentSampleId;
+        _midiModule.InvokeVoid("setPianoSample", _pianoSampleId);
+    }
+
+    /// <summary>
+    /// Shows the track of the cursor: its row is already visible
+    /// </summary>
+    private void ScrollToCursor()
+    {
+        using var item = js.Invoke<IJSInProcessObjectReference?>("document.querySelector", ".channel-list .cursor");
+        item?.InvokeVoid("scrollIntoView", new { block = "nearest", inline = "nearest" });
     }
 
     /// <summary />
@@ -198,13 +222,12 @@ public partial class TrackerPanel : IDisposable
         var tone = pattern.ToneNum is string num ? ToneService.GetToneByNum(num) : null;
         var file = MidiFileWriter.Write(pattern, tone, GetSoundName);
 
-        await using var module = await ImportModuleAsync();
-        await module.InvokeVoidAsync("downloadMidi", $"{pattern.Name}.mid", file);
+        (await GetModuleAsync()).InvokeVoid("downloadMidi", $"{pattern.Name}.mid", file);
     }
 
     /// <summary />
-    private ValueTask<IJSObjectReference> ImportModuleAsync()
-        => js.InvokeAsync<IJSObjectReference>("import", "./Pages/Panels/TrackerPanel.razor.js");
+    private async Task<IJSInProcessObjectReference> GetModuleAsync()
+        => _module ??= await js.InvokeAsync<IJSInProcessObjectReference>("import", "./Pages/Panels/TrackerPanel.razor.js");
 
     /// <summary />
     private string? GetMessage()
@@ -262,6 +285,16 @@ public partial class TrackerPanel : IDisposable
         _scrollToCursor = true;
         _editError = null;
         _heldKeys.Clear();
+    }
+
+    /// <summary>
+    /// Mouse wheel or finger. Stops at the first and last rows, unlike the arrow keys.
+    /// </summary>
+    [JSInvokable]
+    public void MoveRows(int count)
+    {
+        MoveCursor(Math.Clamp(_cursorRow + count, 0, Pattern.RowCount - 1), _cursorColumn);
+        StateHasChanged();
     }
 
     /// <summary />
@@ -418,6 +451,7 @@ public partial class TrackerPanel : IDisposable
     /// <summary />
     public void Dispose()
     {
+        _isDisposed = true;
         ConfigService.Changed -= Refresh;
         Transport.Changed -= Refresh;
         SampleService.Changed -= Refresh;
@@ -427,6 +461,12 @@ public partial class TrackerPanel : IDisposable
             _midiModule?.InvokeVoid("setNoteListener", null, null);
         }
 
+        if (_pianoSampleId is not null)
+        {
+            _midiModule?.InvokeVoid("setPianoSample", [null]);
+        }
+
+        _module?.Dispose();
         _midiModule?.Dispose();
         _dotNetRef?.Dispose();
     }

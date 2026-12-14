@@ -21,7 +21,7 @@ public partial class TrackerRow
     public IReadOnlyList<PatternNote?> Notes { get; set; } = [];
 
     /// <summary>
-    /// Row being played or recorded
+    /// Row on the bar in the middle of the grid: being played or recorded, or with the cursor
     /// </summary>
     [Parameter]
     public bool IsCurrent { get; set; }

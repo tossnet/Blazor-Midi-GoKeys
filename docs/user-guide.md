@@ -68,7 +68,9 @@ Press **demo** again to leave the demo.
 | **f4** (Setting) | Colors and backup |
 | **audio** | Records the sound of the keyboard and manages your samples |
 
-You can play the on-screen piano with the mouse or with your fingers on a touch screen.
+You can play the on-screen piano with the mouse, or with several fingers on a touch screen. A note lasts as long as you hold the key.
+
+The piano has the same 61 keys as the GO:KEYS. If they do not all fit on your screen, slide the bar above the piano to reach the other octaves.
 
 ## Choose a tone (f1)
 
@@ -84,7 +86,7 @@ Click a tone to select it: the keyboard switches to it and plays a short preview
 
 ## Record and edit patterns (f2)
 
-A pattern is a short piece of music: 4 bars of 4/4, shown as a grid of 64 rows. Time goes from top to bottom, with 4 rows for each beat. Each column is a track, which plays one note at a time.
+A pattern is a short piece of music: 4 bars of 4/4, shown as a grid of 64 rows. Time goes from top to bottom, with 4 rows for each beat. The highlighted bar in the middle never moves: the pattern scrolls behind it, as in ProTracker. Each column is a track, which plays one note at a time.
 
 ### Record
 
@@ -114,7 +116,7 @@ Each cell shows a note and its volume, for example `C-6 60`:
 
 ### Edit the notes
 
-Click a cell, or move with the arrow keys and Page Up / Page Down. On the right, you can then change:
+Click a cell, or move with the arrow keys and Page Up / Page Down: ↑ and ↓ scroll the pattern, ← and → change the track. The mouse wheel, or a finger on a touch screen, also scrolls the pattern. On the right, you can then change:
 
 - **Sound**: what plays the whole track, the GO:KEYS or one of your [samples](#play-your-own-samples),
 - **Note**: up or down by a semitone (±1) or an octave (±12),
@@ -188,6 +190,8 @@ Under **Samples** you can listen to it (▶), rename it (✎), delete it (×) an
 1. Press **f2** and select an empty track.
 2. Choose your sample under **Sound**.
 3. Write notes with **edit**, or press **record** to play along with the other tracks.
+
+While the tracker is open, the on-screen piano plays the sound of the selected track. You can try a sample this way without pressing **edit**, and even without a keyboard connected.
 
 If you hear the samples too early or too late compared with the GO:KEYS, change **Sample delay**. Increase it when the samples come first.
 
