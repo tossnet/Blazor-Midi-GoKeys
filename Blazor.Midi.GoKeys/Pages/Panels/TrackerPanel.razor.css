@@ -121,6 +121,12 @@
             cursor: default;
         }
 
+.computer-keys {
+    /* Same height without the octave */
+    min-height: 36px;
+    margin-top: 8px;
+}
+
 /* Around the list, so that the LCD effects do not scroll with the rows */
 .channel-screen {
     position: relative;
@@ -172,6 +178,41 @@
     height: 22px;
     background-color: #a0c4ff;
 }
+
+/* VU meters of the tracks, standing on the bar. Takes no room in the list */
+.track-meters {
+    position: sticky;
+    top: 50%;
+    z-index: 1;
+    display: flex;
+    width: max-content;
+    min-width: 100%;
+    height: 0;
+    padding-left: calc(2ch + 14px);
+    box-sizing: border-box;
+    font-size: 18px;
+    pointer-events: none;
+}
+
+/* Same width as a track header */
+.track-meter {
+    position: relative;
+    width: calc(6ch + 6px);
+    padding: 0 8px;
+    border-left: 2px solid transparent;
+}
+
+    /* The level is the visible part: TrackerPanel.razor.ts animates it */
+    .track-meter::before {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: calc(50% - 11px);
+        width: 22px;
+        height: 110px;
+        background: linear-gradient(to top, #00ff00, #ffff00 65%, #ff2000);
+        clip-path: inset(100% 0 0 0);
+    }
 
 /* Enough to bring the first and the last rows on the bar */
 .spacer {

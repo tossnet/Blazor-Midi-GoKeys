@@ -104,6 +104,13 @@
 						  @onclick="() => MoveCursor(_cursorRow, column)"><span>@(column + 1) @GetSoundName(GetSampleId(column))</span></span>
 				}
 			</li>
+			@* Stay above the bar, but follow the tracks horizontally *@
+			<li class="track-meters" aria-hidden="true">
+				@for (var i = 0; i < ColumnCount; i++)
+				{
+					<span class="track-meter"></span>
+				}
+			</li>
 			@* So that the first and the last rows can also be in the middle *@
 			<li class="spacer" aria-hidden="true"></li>
 			@foreach (var (row, notes) in GetRows())
@@ -140,6 +147,21 @@
 					  title="Erase all the notes of the track"
 					  Disabled="@(IsRunning || IsTrackEmpty)"
 					  OnClick="ClearTrack" />
+		</div>
+
+		<div class="note-setting computer-keys">
+			<GKButton Caption="keys"
+					  title="Play the notes with the computer keyboard, as in ProTracker"
+					  ShowIndicator="true"
+					  IsIndicatorOn="@ConfigService.Config.ComputerKeys"
+					  OnClick="ToggleComputerKeysAsync" />
+			@if (ConfigService.Config.ComputerKeys)
+			{
+				<span>Octave</span>
+				<button title="Octave down" disabled="@(ConfigService.Config.ComputerKeysStart <= AppConfig.MinComputerKeysStart)" @onclick="() => MoveComputerKeysAsync(-12)">−</button>
+				<strong title="Note of the first key of the lower row">@TrackerRow.GetNoteName(ConfigService.Config.ComputerKeysStart)</strong>
+				<button title="Octave up" disabled="@(ConfigService.Config.ComputerKeysStart >= AppConfig.MaxComputerKeysStart)" @onclick="() => MoveComputerKeysAsync(12)">+</button>
+			}
 		</div>
 
 		@if (!IsRunning)

@@ -9,6 +9,8 @@ public class AppConfig
 {
     public const int CurrentVersion = 1;
     public const int MaxSampleDelay = 100;
+    public const int MinComputerKeysStart = 36;
+    public const int MaxComputerKeysStart = 72;
 
     /// <summary>
     /// Required, so that an unrelated JSON file is not taken for an empty configuration.
@@ -39,6 +41,16 @@ public class AppConfig
     /// Delay of the samples compared to the GO:KEYS, in ms. Negative to play them earlier.
     /// </summary>
     public int SampleDelay { get; set; }
+
+    /// <summary>
+    /// Plays the notes with the computer keyboard, in the tracker
+    /// </summary>
+    public bool ComputerKeys { get; set; }
+
+    /// <summary>
+    /// Note of the first key of the lower row (Z, or W on a French keyboard). Always a C.
+    /// </summary>
+    public int ComputerKeysStart { get; set; } = 48;
 
     /// <summary>
     /// Name of the active pattern

@@ -75,9 +75,10 @@ export function connectSimulatedMIDI() {
 
 // ---------- On-screen piano ----------
 
-interface PianoPress { element: HTMLElement; key: number; sampleId: string | null; }
+interface PianoPress { element: HTMLElement | null; key: number; sampleId: string | null; }
 
-const pianoPresses = new Map<number, PianoPress>(); // One per finger: pointerId => key
+// One per finger (pointerId) or per key of the computer (code)
+const pianoPresses = new Map<number | string, PianoPress>();
 let pianoSampleId: string | null = null;
 
 // Sample played by the piano, null for the GO:KEYS
@@ -91,6 +92,11 @@ function listenPianoKeys() {
     document.addEventListener('pointerdown', pressPianoKey);
     document.addEventListener('pointerup', releasePianoKey);
     document.addEventListener('pointercancel', releasePianoKey);
+
+    document.addEventListener('keydown', pressComputerKey);
+    document.addEventListener('keyup', releaseComputerKey);
+    // Another window would receive the release of the keys
+    window.addEventListener('blur', releaseComputerKeys);
 }
 
 function pressPianoKey(event: PointerEvent) {
@@ -98,21 +104,28 @@ function pressPianoKey(event: PointerEvent) {
     if (event.button !== 0 || !element?.classList?.contains('piano-key'))
         return;
 
+    // To know when the mouse is released, even outside the window
+    if (pressKey(event.pointerId, Number(element.dataset.note), element))
+        element.setPointerCapture(event.pointerId);
+}
+
+function releasePianoKey({ pointerId }: { pointerId: number }) {
+    releaseKey(pointerId);
+}
+
+// Returns false if there is nothing to play the note
+function pressKey(id: number | string, key: number, element: HTMLElement | null) {
     // The sound being recorded does not change, even if the tracker is closed
     const sampleId = (transport?.noteOn ? transport.sampleId : pianoSampleId) ?? null;
     if (!sampleId && !output)
-        return;
+        return false;
 
-    releasePianoKey(event);
+    releaseKey(id);
+    element?.classList.add('pressed');
 
-    // To know when the mouse is released, even outside the window
-    element.setPointerCapture(event.pointerId);
-    element.classList.add('pressed');
-
-    const key = Number(element.dataset.note);
     const velocity = 100;
     const now = performance.now();
-    pianoPresses.set(event.pointerId, { element, key, sampleId });
+    pianoPresses.set(id, { element, key, sampleId });
 
     // With a sample, the GO:KEYS would be heard at the same time
     if (!sampleId)
@@ -120,14 +133,15 @@ function pressPianoKey(event: PointerEvent) {
 
     // Then handled as if it was played on the physical keyboard
     handleNoteOn(key, velocity, now, sampleId);
+    return true;
 }
 
-function releasePianoKey({ pointerId }: { pointerId: number }) {
-    const press = pianoPresses.get(pointerId);
+function releaseKey(id: number | string) {
+    const press = pianoPresses.get(id);
     if (!press)
         return;
-    pianoPresses.delete(pointerId);
-    press.element.classList.remove('pressed');
+    pianoPresses.delete(id);
+    press.element?.classList.remove('pressed');
 
     const now = performance.now();
     if (!press.sampleId)
@@ -136,7 +150,57 @@ function releasePianoKey({ pointerId }: { pointerId: number }) {
 }
 
 function releasePianoKeys() {
-    [...pianoPresses.keys()].forEach(pointerId => releasePianoKey({ pointerId }));
+    [...pianoPresses.keys()].forEach(releaseKey);
+}
+
+// ---------- Computer keyboard, played as in ProTracker ----------
+
+// Two rows of piano keys, one semitone apart. Physical positions, named after the US layout:
+// KeyZ is W and KeyQ is A on a French keyboard
+const lowerKeys = ['KeyZ', 'KeyS', 'KeyX', 'KeyD', 'KeyC', 'KeyV', 'KeyG', 'KeyB', 'KeyH', 'KeyN', 'KeyJ', 'KeyM',
+    'Comma', 'KeyL', 'Period', 'Semicolon', 'Slash'];
+const upperKeys = ['KeyQ', 'Digit2', 'KeyW', 'Digit3', 'KeyE', 'KeyR', 'Digit5', 'KeyT', 'Digit6', 'KeyY', 'Digit7', 'KeyU',
+    'KeyI', 'Digit9', 'KeyO', 'Digit0', 'KeyP'];
+
+// code => semitones above the first key
+const computerKeys = new Map<string, number>([
+    ...lowerKeys.map((code, index): [string, number] => [code, index]),
+    ...upperKeys.map((code, index): [string, number] => [code, index + 12])
+]);
+
+let computerFirstKey: number | null = null;
+
+// Note of the first key of the lower row, null to turn the computer keyboard off
+export function setComputerKeys(firstKey: number | null) {
+    computerFirstKey = firstKey;
+    if (firstKey === null)
+        releaseComputerKeys();
+}
+
+function pressComputerKey(event: KeyboardEvent) {
+    const semitones = computerKeys.get(event.code);
+    if (computerFirstKey === null || semitones === undefined || event.ctrlKey || event.altKey || event.metaKey
+        || (event.target as HTMLElement).closest?.('input:not([type=range]), select, textarea'))
+        return;
+
+    // Quick search of Firefox
+    event.preventDefault();
+
+    // The two rows overlap: the note can already be held with another key
+    const key = computerFirstKey + semitones;
+    if (event.repeat || [...pianoPresses.values()].some(press => press.key === key))
+        return;
+
+    // The piano can be hidden by the tone lists
+    pressKey(event.code, key, document.querySelector<HTMLElement>(`.keyboard-panel .piano-key[data-note="${key}"]`));
+}
+
+function releaseComputerKey(event: KeyboardEvent) {
+    releaseKey(event.code);
+}
+
+function releaseComputerKeys() {
+    [...pianoPresses.keys()].filter(id => typeof id === 'string').forEach(releaseKey);
 }
 
 export async function disconnectMIDI() {

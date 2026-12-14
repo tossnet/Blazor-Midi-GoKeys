@@ -103,6 +103,10 @@ The app records the sound of the selected track: the GO:KEYS, unless you chose a
 
 Press **play**, then **stop**. With **loop** on, the pattern starts again until you stop it. It keeps playing when you open another panel, so you can play along with it.
 
+Each track has a VU meter above the highlighted bar, as in ProTracker: it jumps to the volume of each note, then falls.
+
+![The grid while a pattern plays, with green to yellow VU meters above the highlighted bar](images/vu-meters.png)
+
 If you chose the tone in the app before recording, it comes back when you play the pattern.
 
 ### Read the grid
@@ -124,6 +128,25 @@ Click a cell, or move with the arrow keys and Page Up / Page Down: ↑ and ↓ s
 - **Length**: how many rows the note lasts.
 
 To write notes one by one, without any tempo, press **edit** and play: the note goes in the selected cell, and the cursor moves down. Hold several keys to write a chord on neighboring tracks. Press **edit** again when you are done.
+
+#### Play with the computer keyboard
+
+Press **keys** to turn your computer keyboard into a piano, as in ProTracker. Two rows of keys play two octaves, with the black keys just above the white ones:
+
+| | C | C# | D | D# | E | F | F# | G | G# | A | A# | B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| High octave (QWERTY) | Q | 2 | W | 3 | E | R | 5 | T | 6 | Y | 7 | U |
+| Low octave (QWERTY) | Z | S | X | D | C | V | G | B | H | N | J | M |
+| High octave (AZERTY) | A | é | Z | " | E | R | ( | T | - | Y | è | U |
+| Low octave (AZERTY) | W | S | X | D | C | V | G | B | H | N | J | , |
+
+Each row goes on to the right, up to the next E. Only the position of the keys matters, so other layouts work too.
+
+These keys do the same as the on-screen piano: they play the sound of the selected track, and write the notes only when **edit** is on. You can also use them with **record**. Change the **Octave** to play lower or higher: the note shown is the first one of the low octave.
+
+The keys play nothing while you are in a field or a list, such as **BPM** or **Sound**: click the grid first.
+
+#### Shortcuts
 
 | Button | Keyboard | What it does |
 | --- | --- | --- |

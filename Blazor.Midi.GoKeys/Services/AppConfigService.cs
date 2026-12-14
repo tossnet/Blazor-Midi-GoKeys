@@ -109,6 +109,7 @@ public class AppConfigService(IJSInProcessRuntime js) : IAppConfigService
         }
 
         config.SampleDelay = Math.Clamp(config.SampleDelay, -AppConfig.MaxSampleDelay, AppConfig.MaxSampleDelay);
+        config.ComputerKeysStart = Math.Clamp(config.ComputerKeysStart, AppConfig.MinComputerKeysStart, AppConfig.MaxComputerKeysStart) / 12 * 12;
 
         names.Clear();
         foreach (var pattern in config.Patterns)

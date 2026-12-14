@@ -9,8 +9,9 @@
 ## Features
 
 - 🎹 **Tone browser**: find any of the 1,200+ GO:KEYS tones by name or category, and hear it in one click
-- ⏺️ **Pattern recorder**: play on your keyboard, see your notes in a tracker grid, and loop them
+- ⏺️ **Pattern recorder**: play on your keyboard, see your notes in a tracker grid, and loop them with ProTracker-style VU meters
 - ✏️ **Note editor**: change the pitch, volume and length of each note, with undo
+- ⌨️ **Computer keyboard as a piano**: enter notes with two rows of keys, as in ProTracker
 - 🎚️ **Sampler**: turn a recorded note into a sample and play it on up to 16 tracks, along with the GO:KEYS
 - 🎼 **MIDI export**: download a pattern as a `.mid` file for your music software
 - 🎙️ **Audio recorder**: record the sound of your keyboard as a 24-bit WAV file

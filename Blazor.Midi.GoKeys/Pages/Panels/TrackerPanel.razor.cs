@@ -35,6 +35,7 @@ public partial class TrackerPanel : IDisposable
     private int CurrentRow => IsRunning ? Math.Max(0, Transport.Row ?? 0) : _cursorRow;
 
     private int? _centeredRow;
+    private int? _meteredRow;
     private bool _isStartRefused;
 
     private IJSInProcessObjectReference? _module;
@@ -120,6 +121,12 @@ public partial class TrackerPanel : IDisposable
             _module?.InvokeVoid("centerCurrentRow", _grid);
         }
 
+        if (Transport.Row != _meteredRow)
+        {
+            _meteredRow = Transport.Row;
+            HitMeters();
+        }
+
         if (_isEditing && _listenedSampleId != CurrentSampleId)
         {
             ListenToNotes();
@@ -141,6 +148,26 @@ public partial class TrackerPanel : IDisposable
 
             await GetMidiModuleAsync();
             UpdatePianoSound();
+            UpdateComputerKeys();
+        }
+    }
+
+    /// <summary>
+    /// Raises the VU meters of the tracks that have a note on the row being played
+    /// </summary>
+    private void HitMeters()
+    {
+        if (_module is null) return;
+
+        var velocities = new int[ColumnCount];
+        foreach (var note in Transport.Notes.Where(n => n.Row == _meteredRow))
+        {
+            velocities[note.Column] = note.Velocity;
+        }
+
+        if (velocities.Any(v => v > 0))
+        {
+            _module.InvokeVoid("hitMeters", _grid, velocities);
         }
     }
 
@@ -347,6 +374,40 @@ public partial class TrackerPanel : IDisposable
         (await GetMidiModuleAsync()).InvokeVoid("setSampleDelay", ConfigService.Config.SampleDelay);
     }
 
+    /// <summary />
+    private Task ToggleComputerKeysAsync()
+    {
+        ConfigService.Config.ComputerKeys = !ConfigService.Config.ComputerKeys;
+        return SaveComputerKeysAsync();
+    }
+
+    /// <summary />
+    private Task MoveComputerKeysAsync(int semitones)
+    {
+        ConfigService.Config.ComputerKeysStart += semitones;
+        return SaveComputerKeysAsync();
+    }
+
+    /// <summary />
+    private async Task SaveComputerKeysAsync()
+    {
+        ConfigService.Save();
+        await GetMidiModuleAsync();
+        UpdateComputerKeys();
+    }
+
+    /// <summary>
+    /// The computer keyboard plays the notes as the on-screen piano does, only while the panel is open
+    /// </summary>
+    private void UpdateComputerKeys()
+    {
+        // The panel can be closed while the module is loading
+        if (_isDisposed) return;
+
+        int? firstKey = ConfigService.Config.ComputerKeys ? ConfigService.Config.ComputerKeysStart : null;
+        _midiModule?.InvokeVoid("setComputerKeys", firstKey);
+    }
+
     /// <summary>
     /// Same URL as in Home: it is the same module instance, with the connected keyboard
     /// </summary>
@@ -460,6 +521,9 @@ public partial class TrackerPanel : IDisposable
         {
             _midiModule?.InvokeVoid("setNoteListener", null, null);
         }
+
+        // After the listener: the keys still held are released
+        _midiModule?.InvokeVoid("setComputerKeys", [null]);
 
         if (_pianoSampleId is not null)
         {

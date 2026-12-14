@@ -75,6 +75,24 @@ export function centerCurrentRow(grid: HTMLElement) {
         grid.scrollTop += row.getBoundingClientRect().top - bar.getBoundingClientRect().top;
 }
 
+const METER_FALL_MS = 1000; // From the highest level
+
+// VU meters, as in ProTracker: a note raises the meter of its track to its volume, then it falls at a constant speed.
+// One velocity per track, 0 when it has no note on the row: its meter keeps falling
+export function hitMeters(grid: HTMLElement, velocities: number[]) {
+    const meters = grid.querySelectorAll('.track-meter');
+    velocities.forEach((velocity, column) => {
+        if (velocity === 0)
+            return;
+
+        const level = velocity / 127;
+        // The last animation started replaces the previous one
+        meters[column]?.animate(
+            { clipPath: [`inset(${(1 - level) * 100}% 0 0 0)`, 'inset(100% 0 0 0)'] },
+            { duration: level * METER_FALL_MS, pseudoElement: '::before' });
+    });
+}
+
 export function downloadMidi(fileName: string, file: Uint8Array<ArrayBuffer>) {
     downloadBlob(fileName, new Blob([file], { type: 'audio/midi' }));
 }
