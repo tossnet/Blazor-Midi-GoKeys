@@ -39,6 +39,25 @@ jobs:
           $content = $content -replace '<base href="/" />', "<base href=`"/$repoName/`" />"
           Set-Content $indexPath $content -NoNewline
   
+      # GitHub Pages lets browsers cache files for 10 minutes: a versioned URL avoids running new C# with old JS modules
+      - name: Add versioned JS modules to the import map
+        shell: pwsh
+        run: |
+          $root = "$env:GITHUB_WORKSPACE/$env:PUBLISH_FOLDER"
+          $indexPath = "$root/index.html"
+          $placeholder = '<script type="importmap"></script>'
+          $content = Get-Content $indexPath -Raw
+          if (-not $content.Contains($placeholder)) { throw "Import map placeholder not found in index.html" }
+          $imports = [ordered]@{}
+          Get-ChildItem "$root/Pages" -Recurse -Filter *.js | Sort-Object FullName | ForEach-Object {
+            $url = "./" + [IO.Path]::GetRelativePath($root, $_.FullName).Replace("\", "/")
+            $imports[$url] = "${url}?v=$env:GITHUB_SHA"
+          }
+          if ($imports.Count -eq 0) { throw "No JS module found in Pages" }
+          $json = @{ imports = $imports } | ConvertTo-Json
+          $content = $content.Replace($placeholder, "<script type=`"importmap`">$json</script>")
+          Set-Content $indexPath $content -NoNewline
+
       - name: copy index.html to 404.html
         shell: pwsh
         run: |
