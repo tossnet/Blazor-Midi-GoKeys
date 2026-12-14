@@ -33,10 +33,22 @@ public class SampleService(IJSInProcessRuntime js) : ISampleService
         Changed?.Invoke();
     }
 
+    public async Task<bool> ImportAsync(Sample sample, byte[] audio, double sampleRate)
+    {
+        await ExecuteAsync("The sample could not be saved.", async module =>
+        {
+            await module.InvokeVoidAsync("importSample", sample, audio, sampleRate);
+            _samples.Add(sample);
+        });
+
+        return Error is null;
+    }
+
     public Task UpdateAsync(Sample sample) => ExecuteAsync("The sample could not be saved.", async module =>
     {
-        await module.InvokeVoidAsync("updateSample", sample);
-        _samples[_samples.FindIndex(s => s.Id == sample.Id)] = sample;
+        // The module can move the loop a little
+        var saved = await module.InvokeAsync<Sample>("updateSample", sample);
+        _samples[_samples.FindIndex(s => s.Id == sample.Id)] = saved;
     });
 
     public Task DeleteAsync(Sample sample) => ExecuteAsync("The sample could not be deleted.", async module =>

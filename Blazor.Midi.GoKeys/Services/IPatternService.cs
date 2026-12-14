@@ -32,6 +32,16 @@ public interface IPatternService
     void Select(string name);
 
     /// <summary>
+    /// Adds patterns, whose names must be free, and selects the first one.
+    /// </summary>
+    void AddRange(List<Pattern> patterns);
+
+    /// <summary>
+    /// Deletes all the patterns imported from a module (<see cref="Pattern.Module"/>).
+    /// </summary>
+    void RemoveModule(string module);
+
+    /// <summary>
     /// Changes the tempo of the active pattern, within the allowed range. Creates a pattern if there is none.
     /// </summary>
     void SetBpm(int bpm);

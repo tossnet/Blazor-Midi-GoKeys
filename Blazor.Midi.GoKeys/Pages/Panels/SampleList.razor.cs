@@ -19,6 +19,12 @@ public partial class SampleList : IDisposable
     private Task TransposeAsync(Sample sample, int semitones)
         => SampleService.UpdateAsync(sample with { RootKey = sample.RootKey + semitones });
 
+    /// <summary>
+    /// Ignored if the end is not after the start: the slider goes back to its place
+    /// </summary>
+    private Task SetLoopAsync(Sample sample, int start, int end)
+        => end > start ? SampleService.UpdateAsync(sample with { LoopStart = start, LoopEnd = end }) : Task.CompletedTask;
+
     /// <summary />
     private async Task RenameAsync(Sample sample)
     {

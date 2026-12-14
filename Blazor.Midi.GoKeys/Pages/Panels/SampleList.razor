@@ -30,6 +30,21 @@
 					   @bind:get="sample.Volume"
 					   @bind:set="volume => SampleService.UpdateAsync(sample with { Volume = volume })" />
 			</div>
+			<div class="sample-settings">
+				<button class="sample-loop"
+						title="Repeat a part of the sample as long as the note is held"
+						aria-pressed="@(sample.IsLooped ? "true" : "false")"
+						@onclick="() => SampleService.UpdateAsync(sample.ToggleLoop())">loop</button>
+				@if (sample.IsLooped)
+				{
+					<input type="range" min="0" max="@sample.FrameCount" title="Start of the loop" aria-label="Start of the loop"
+						   @bind:get="sample.LoopStart"
+						   @bind:set="start => SetLoopAsync(sample, start, sample.LoopEnd)" />
+					<input type="range" min="0" max="@sample.FrameCount" title="End of the loop" aria-label="End of the loop"
+						   @bind:get="sample.LoopEnd"
+						   @bind:set="end => SetLoopAsync(sample, sample.LoopStart, end)" />
+				}
+			</div>
 		</div>
 	}
 </div>

@@ -32,7 +32,13 @@ public interface ISampleService
     void Add(Sample sample);
 
     /// <summary>
-    /// Saves the name, the root key or the volume.
+    /// Saves a sample that was not recorded in the app. Returns false if it could not be saved.
+    /// </summary>
+    /// <param name="audio">8 bits, signed, mono</param>
+    Task<bool> ImportAsync(Sample sample, byte[] audio, double sampleRate);
+
+    /// <summary>
+    /// Saves the name, the root key, the volume or the loop.
     /// </summary>
     Task UpdateAsync(Sample sample);
 

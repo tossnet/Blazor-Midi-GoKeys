@@ -1,5 +1,7 @@
 import { downloadBlob } from './SettingsPanel.razor.js';
 
+export { openFilePicker } from './SettingsPanel.razor.js';
+
 const moveKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'];
 const gridKeys = [...moveKeys, 'Delete', 'Backspace'];
 

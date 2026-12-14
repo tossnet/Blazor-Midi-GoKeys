@@ -68,6 +68,30 @@
 				  OnClick="ExportAsync" />
 	</div>
 
+	<div class="tracker-buttons">
+		<GKButton Caption="import"
+				  title="Import an Amiga module (.mod)"
+				  Appearance="Appearance.Extended"
+				  Disabled="@(IsRunning || _isImporting)"
+				  OnClick="OpenFilePickerAsync" />
+		@if (PatternService.Selected?.Module is string module)
+		{
+			<GKButton Caption="delete module"
+					  title="@($"Delete all the patterns of '{module}' and their samples")"
+					  Style="width: fit-content;"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(IsRunning || _isImporting)"
+					  OnClick="() => DeleteModuleAsync(module)" />
+		}
+	</div>
+
+	@* New input after each file: otherwise choosing the same file again does nothing.
+	   All the files are accepted: on the Amiga, the names start with "mod." *@
+	<InputFile @key="_inputKey"
+			   id="@ModuleInputId"
+			   hidden
+			   OnChange="ImportAsync" />
+
 	@if (HasSamples)
 	{
 		<label class="sample-delay" title="Increase it if you hear the samples before the GO:KEYS">
@@ -84,6 +108,10 @@
 	}
 
 	<p role="status">@GetMessage()</p>
+	@if (_moduleImport is { } moduleImport)
+	{
+		<p role="@(moduleImport.IsSuccess ? "status" : "alert")">@moduleImport.Message</p>
+	}
 </div>
 
 <div class="box box-8 tracker-pattern-view">

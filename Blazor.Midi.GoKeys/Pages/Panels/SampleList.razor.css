@@ -71,6 +71,10 @@
         margin: 0 8px;
     }
 
+    .sample .sample-loop[aria-pressed=true] {
+        color: #00ff00;
+    }
+
 @media (max-width: 576px) {
     .sample-list {
         flex: none;

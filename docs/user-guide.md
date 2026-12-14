@@ -91,7 +91,7 @@ A pattern is a short piece of music: 4 bars of 4/4, shown as a grid of 64 rows. 
 ### Record
 
 1. Choose a tone with **f1**, then press **f2**.
-2. Set the speed in **BPM**, from 40 to 240.
+2. Set the speed in **BPM**, from 40 to 300.
 3. Press **record**. You hear one bar of metronome to get ready.
 4. Play. The notes appear in the grid, aligned to the nearest row.
 
@@ -166,6 +166,31 @@ Press **export** to download the pattern as a `.mid` file, to open in music soft
 
 Each sound has its own track in the file. The notes played by your samples are included, but not the sound of the samples.
 
+### Import an Amiga module
+
+Press **import** and choose a `.mod` file, the format of ProTracker. The app adds:
+
+- one pattern for each pattern of the song, named after the module: `title 01`, `title 02`...
+- the samples they use, with their loops. You also find them in the **audio** panel.
+
+In a module, a channel can change its sample at any time. Here a track has only one sound, so a channel with three samples becomes three tracks.
+
+You can then edit the patterns like your own. Select a track and choose GO:KEYS under **Sound**, for example, to play the bass line of the module with a tone of your keyboard.
+
+**delete module** deletes all the patterns of the module at once, with its samples that no other pattern uses. The samples you recorded yourself are kept.
+
+The music will not be exactly the one of the Amiga:
+
+- The patterns play one at a time, not as a song.
+- The volumes, the tempo and the cut notes are kept, but not the other effects, such as slides, vibrato and arpeggios.
+- A note that goes on in the next pattern stops at the end of its own pattern.
+- A pattern that is shorter in the module ends with empty rows.
+
+The app reads modules with 31 samples and 4, 6 or 8 channels. The first modules, with 15 samples, and the compressed files are not supported.
+
+> [!NOTE]
+> A module and its samples belong to their authors, even when the download is free. Ask for their permission before you publish music made with them.
+
 ## Keep your favorite tones in lists (f3)
 
 ![A tone list named Live set, with the current tone highlighted](images/tone-lists.png)
@@ -207,6 +232,12 @@ The GO:KEYS plays only one tone at a time from the app. With samples, your compu
 The app removes the silence at both ends and adjusts the volume. A sample lasts 30 seconds at most.
 
 Under **Samples** you can listen to it (▶), rename it (✎), delete it (×) and set its volume. Check its **Note** too: it must be the note you recorded, or the sample will play out of tune. If the keyboard was connected while you recorded, it is already set.
+
+### Loop a sample
+
+A sample stops at its end, even if you hold the note. To hold it as long as you want, press **loop** under the sample: a part of the sound is then repeated until the note ends. The two sliders set the start and the end of this part.
+
+Choose a part where the sound is steady, after the attack. The app moves the loop slightly to avoid clicks. Press ▶ to listen to the result for 3 seconds.
 
 ### Use it in a pattern
 
@@ -265,6 +296,6 @@ Still stuck? [Open an issue](https://github.com/tossnet/Blazor-Midi-GoKeys/issue
 - All the GO:KEYS tracks of a pattern share the same tone. Use samples for the other sounds.
 - The app cannot follow or set the tempo of the styles of the keyboard.
 - Only notes and their volume are recorded, not the pedal or the pitch bend.
-- The samples cannot be exported, and WAV or MIDI files cannot be imported.
+- The samples cannot be exported, and WAV or MIDI files cannot be imported. Only [Amiga modules](#import-an-amiga-module) can.
 
 Midi Go:Keys is an independent project, not affiliated with or endorsed by Roland Corporation.

@@ -15,12 +15,17 @@ public class Pattern
     public const int MaxColumns = 16;
 
     public const int MinBpm = 40;
-    public const int MaxBpm = 240;
+    public const int MaxBpm = 300;
     public const int DefaultBpm = 120;
 
     public string Name { get; set; } = string.Empty;
 
     public int Bpm { get; set; } = DefaultBpm;
+
+    /// <summary>
+    /// Name given to the Amiga module it was imported from, null for the other patterns.
+    /// </summary>
+    public string? Module { get; set; }
 
     /// <summary>
     /// Tone selected in the app when the pattern was recorded (<see cref="Tone.Num"/>), null if there was none.

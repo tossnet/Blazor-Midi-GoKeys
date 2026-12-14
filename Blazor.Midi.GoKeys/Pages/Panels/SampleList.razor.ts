@@ -12,10 +12,15 @@ const PEAK = 0.9;
 const FADE_IN = 0.002;
 const FADE_OUT = 0.03;
 const MASTER_GAIN = 0.5; // Room for several notes together
+const LOOP_PREVIEW_SECONDS = 3;
+const LOOP_SEARCH_SECONDS = 0.02; // How far the loop can be moved to avoid a click
 
 export interface AudioTake { channels: Float32Array[]; sampleRate: number; }
-interface SampleInfo { id: string; name: string; rootKey: number; volume: number; }
-interface Sample extends SampleInfo, AudioTake { }
+interface SampleSettings { id: string; name: string; rootKey: number; volume: number; }
+// In frames. Missing from the samples saved before the loops existed
+interface SampleLoop { isLooped: boolean; loopStart: number; loopEnd: number; module: string | null; }
+interface SampleInfo extends SampleSettings, SampleLoop { frameCount: number; }
+interface Sample extends SampleSettings, Partial<SampleLoop>, AudioTake { }
 
 // Times are in seconds, base context.currentTime
 export interface Voice { stop: (time: number) => void; }
@@ -103,6 +108,11 @@ export function startSample(id: string, key: number, velocity: number, time: num
     const source = context.createBufferSource();
     source.buffer = getBuffer(sample);
     source.playbackRate.value = 2 ** ((key - sample.rootKey) / 12);
+    if (hasLoop(sample)) {
+        source.loop = true;
+        source.loopStart = sample.loopStart / sample.sampleRate;
+        source.loopEnd = sample.loopEnd / sample.sampleRate;
+    }
 
     const gain = context.createGain();
     const level = sample.volume / 100 * (velocity / 127) ** 2; // Usual response to the velocity
@@ -138,9 +148,16 @@ export function stopSamples() {
 export async function previewSample(id: string, key: number, velocity: number, seconds: number | null = null) {
     await resumeAudio();
     stopSamples();
+    // A loop would never end
+    if (!seconds && samples.has(id) && hasLoop(samples.get(id)))
+        seconds = LOOP_PREVIEW_SECONDS;
     const voice = startSample(id, key, velocity, context.currentTime);
     if (seconds)
         voice?.stop(context.currentTime + seconds);
+}
+
+function hasLoop(sample: Sample) {
+    return sample.isLooped && sample.loopEnd > sample.loopStart;
 }
 
 function getBuffer(sample: Sample) {
@@ -179,10 +196,45 @@ export async function createSample(take: AudioTake, name: string, rootKey: numbe
     return { sample: getInfo(sample), isCut: audio.isCut, error: null };
 }
 
-export async function updateSample(info: SampleInfo) {
-    const sample = { ...samples.get(info.id), ...info };
+// 8 bits, signed. Kept as it is: without its silences, the loop would not be at the right place
+export async function importSample({ frameCount, ...info }: SampleInfo, audio: Uint8Array, sampleRate: number) {
+    const sample: Sample = { ...info, channels: [Float32Array.from(audio, value => (value << 24 >> 24) / 128)], sampleRate };
     await execute('readwrite', store => store.put(sample));
     samples.set(sample.id, sample);
+    navigator.storage?.persist?.();
+}
+
+export async function updateSample(info: SampleInfo) {
+    const previous = samples.get(info.id);
+    const sample: Sample = { ...previous, ...info };
+    const { loopStart, loopEnd } = getInfo(previous);
+    if (hasLoop(sample) && (sample.loopStart !== loopStart || sample.loopEnd !== loopEnd))
+        smoothLoop(sample);
+    await execute('readwrite', store => store.put(sample));
+    samples.set(sample.id, sample);
+    return getInfo(sample);
+}
+
+// Both ends of the loop where the wave crosses zero while rising: otherwise it clicks each time it is repeated
+function smoothLoop(sample: Sample) {
+    const start = findCrossing(sample, sample.loopStart);
+    const end = findCrossing(sample, sample.loopEnd);
+    if (end > start) {
+        sample.loopStart = start;
+        sample.loopEnd = end;
+    }
+}
+
+function findCrossing({ channels: [audio], sampleRate }: Sample, frame: number) {
+    const isCrossing = (i: number) => i > 0 && i < audio.length && audio[i - 1] < 0 && audio[i] >= 0;
+    const maxDistance = Math.round(LOOP_SEARCH_SECONDS * sampleRate);
+    for (let distance = 0; distance <= maxDistance; distance++) {
+        if (isCrossing(frame - distance))
+            return frame - distance;
+        if (isCrossing(frame + distance))
+            return frame + distance;
+    }
+    return frame;
 }
 
 export async function deleteSample(id: string) {
@@ -191,8 +243,8 @@ export async function deleteSample(id: string) {
     buffers.delete(id);
 }
 
-function getInfo({ id, name, rootKey, volume }: Sample): SampleInfo {
-    return { id, name, rootKey, volume };
+function getInfo({ id, name, rootKey, volume, channels, isLooped = false, loopStart = 0, loopEnd = 0, module = null }: Sample): SampleInfo {
+    return { id, name, rootKey, volume, frameCount: channels[0].length, isLooped, loopStart, loopEnd, module };
 }
 
 // Removes the silences, and sets the level. Null if there is only silence

@@ -53,6 +53,19 @@ public class PatternService(IAppConfigService configService) : IPatternService
         configService.Save();
     }
 
+    public void AddRange(List<Pattern> patterns)
+    {
+        configService.Config.Patterns.AddRange(patterns);
+        Select(patterns[0].Name);
+    }
+
+    public void RemoveModule(string module)
+    {
+        configService.Config.Patterns.RemoveAll(p => p.Module == module);
+        configService.Config.SelectedPattern = Selected?.Name;
+        configService.Save();
+    }
+
     public void SetBpm(int bpm)
     {
         GetOrCreate().Bpm = Math.Clamp(bpm, Pattern.MinBpm, Pattern.MaxBpm);
