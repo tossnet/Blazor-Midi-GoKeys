@@ -23,6 +23,7 @@ public static class MidiFileWriter
     {
         // The GO:KEYS first, then the samples in the order of the tracks
         var sounds = pattern.Notes
+            .Where(n => n.Row < pattern.PlayedRows)
             .OrderBy(n => n.Column)
             .GroupBy(n => pattern.GetSampleId(n.Column))
             .OrderBy(g => g.Key is not null)
@@ -37,7 +38,7 @@ public static class MidiFileWriter
         {
             var isKeyboard = sound.Key is null;
             var channel = isKeyboard ? KeyboardChannel : OtherChannels[sampleCount++ % OtherChannels.Length];
-            AddChunk(file, "MTrk", GetNotesTrack([.. sound], channel, getSoundName(sound.Key), isKeyboard ? tone : null));
+            AddChunk(file, "MTrk", GetNotesTrack([.. sound], pattern.PlayedRows, channel, getSoundName(sound.Key), isKeyboard ? tone : null));
         }
 
         return [.. file];
@@ -58,7 +59,7 @@ public static class MidiFileWriter
         return track;
     }
 
-    private static List<byte> GetNotesTrack(List<PatternNote> notes, int channel, string name, Tone? tone)
+    private static List<byte> GetNotesTrack(List<PatternNote> notes, int rowCount, int channel, string name, Tone? tone)
     {
         var track = new List<byte>();
         AddMeta(track, 0x03, Encoding.UTF8.GetBytes(name));
@@ -76,7 +77,7 @@ public static class MidiFileWriter
             .SelectMany(n => new[]
             {
                 (Row: n.Row, IsOn: true, n.Key, n.Velocity),
-                (Row: GetEndRow(n, notes), IsOn: false, n.Key, Velocity: 0)
+                (Row: GetEndRow(n, notes, rowCount), IsOn: false, n.Key, Velocity: 0)
             })
             .OrderBy(e => e.Row)
             .ThenBy(e => e.IsOn);
@@ -89,19 +90,19 @@ public static class MidiFileWriter
             previousRow = row;
         }
 
-        // Complete bars, to play the file in a loop
-        AddEndOfTrack(track, (Pattern.RowCount - previousRow) * TicksPerRow);
+        // With the empty rows, to play the file in a loop
+        AddEndOfTrack(track, (rowCount - previousRow) * TicksPerRow);
         return track;
     }
 
     /// <summary>
     /// Same rule as getPatternEvents in Home.razor.ts: at the latest when the key is played again, or at the end of the pattern.
     /// </summary>
-    private static int GetEndRow(PatternNote note, List<PatternNote> notes)
+    private static int GetEndRow(PatternNote note, List<PatternNote> notes, int rowCount)
         => notes
             .Where(n => n.Key == note.Key && n.Row > note.Row)
             .Select(n => n.Row)
-            .Append(Pattern.RowCount)
+            .Append(rowCount)
             .Append(note.Row + note.Length)
             .Min();
 

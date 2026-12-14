@@ -234,20 +234,25 @@ export async function disconnectMIDI() {
     }
 }
 
+// The keyboard uses the new tone from the next note
+function sendTone(channel: number, msb: number, lsb: number, pc: number, time = 0) {
+    const ch = Math.max(1, Math.min(channel, 16)) - 1;
+    const msbVal = Math.max(0, Math.min(msb, 127));
+    const lsbVal = Math.max(0, Math.min(lsb, 127));
+    const pcVal = Math.max(1, Math.min(pc, 128)) - 1;
+
+    output?.send([0xB0 | ch, 0x00, msbVal], time);
+    output?.send([0xB0 | ch, 0x20, lsbVal], time);
+    output?.send([0xC0 | ch, pcVal], time);
+}
+
 export function sendProgramChange(channel, msb, lsb, pc, playPreview = true) {
     if (!output)
         return;
 
     console.log(`🎹 PC to channel ${channel}: MSB=${msb}, LSB=${lsb}, PC=${pc}`);
 
-    const ch = Math.max(1, Math.min(channel, 16)) - 1;
-    const msbVal = Math.max(0, Math.min(msb, 127));
-    const lsbVal = Math.max(0, Math.min(lsb, 127));
-    const pcVal = Math.max(1, Math.min(pc, 128)) - 1;
-
-    output.send([0xB0 | ch, 0x00, msbVal]);
-    output.send([0xB0 | ch, 0x20, lsbVal]);
-    output.send([0xC0 | ch, pcVal]);
+    sendTone(channel, msb, lsb, pc);
 
     if (!playPreview)
         return;
@@ -362,7 +367,6 @@ function playNote(note = 60, velocity = 127, duration = 500, startTime = perform
 // ---------- Patterns: recording and playback ----------
 
 // Also in Pattern.cs
-const ROW_COUNT = 64;
 const ROWS_PER_BEAT = 4;
 const ROWS_PER_BAR = 16;
 
@@ -372,12 +376,15 @@ const SAMPLE_LOOKAHEAD_MS = 400; // Longer, for the latency of the audio output
 const START_DELAY_MS = 150;
 const MAX_LATE_MS = 50; // After a slowdown (tab in the background), skip the late notes
 const NOTE_GAP_MS = 2; // So that a key can be played again on the row where it is released
+const TONE_ADVANCE_MS = 10; // The keyboard must have the tone before the first note of the pattern
 
 // sampleId: null for a note played by the GO:KEYS
 interface PatternNote { row: number; key: number; velocity: number; length: number; sampleId: string | null; }
+// tone: null to keep the current one
+interface PlayedPattern { notes: PatternNote[]; bpm: number; rowCount: number; tone: { msb: number, lsb: number, pc: number } | null; }
 interface PatternEvent { offset: number; note: PatternNote; isOn: boolean; }
 
-// Plays the notes of a pattern, in advance
+// Plays the notes of the patterns, in advance
 interface NoteQueue {
     tick: (now: number) => void;
     stop: () => void;
@@ -387,9 +394,10 @@ interface Transport {
     helper: any;
     timer: number;
     rowMs: number;
-    start: number; // Time of row 0, base performance.now()
+    rowCount: number;
+    start: number; // Time of row 0 of the current pattern, base performance.now()
     lastRow: number | null;
-    tick: (now: number) => void;
+    tick: (now: number, current: Transport) => void;
     stop: () => void;
     noteOn?: (key: number, velocity: number, time: number) => void; // Only when recording
     noteOff?: (key: number, time: number) => void;
@@ -443,10 +451,11 @@ export function setSampleDelay(value: number) {
     sampleDelay = value;
 }
 
-export async function startPlayback(helper, notes: PatternNote[], bpm: number, loop: boolean) {
+// order: indexes of the patterns to play one after the other. The loop goes back to the first one, even when starting from another
+export async function startPlayback(helper, patterns: PlayedPattern[], order: number[], firstIndex: number, loop: boolean) {
     stopTransport();
-    const hasSamples = notes.some(note => note.sampleId);
-    if (notes.length === 0 || (!output && !hasSamples))
+    const hasSamples = patterns.some(pattern => pattern.notes.some(note => note.sampleId));
+    if (patterns.every(pattern => pattern.notes.length === 0) || (!output && !hasSamples))
         return false;
 
     if (hasSamples)
@@ -454,29 +463,39 @@ export async function startPlayback(helper, notes: PatternNote[], bpm: number, l
 
     isLooping = loop;
 
-    const rowMs = getRowDuration(bpm);
     const start = performance.now() + getStartDelay(hasSamples);
-    const queues = createQueues(notes, rowMs, start, () => isLooping);
-    let passEnd = start + ROW_COUNT * rowMs;
+    const queues = createQueues(patterns, order, firstIndex, start, () => isLooping);
+    let index = firstIndex;
 
-    const tick = (now: number) => {
+    const tick = (now: number, current: Transport) => {
         if (hasSamples)
             syncClock();
         queues.forEach(queue => queue.tick(now));
-        if (now < passEnd)
-            return;
-        if (isLooping)
-            passEnd += ROW_COUNT * rowMs;
-        else
-            stopTransport();
+
+        // Can be several patterns after a slowdown
+        let end: number;
+        while (now >= (end = current.start + current.rowCount * current.rowMs)) {
+            if (index === order.length - 1 && !isLooping) {
+                stopTransport();
+                return;
+            }
+            index = (index + 1) % order.length;
+            const pattern = patterns[order[index]];
+            current.start = end;
+            current.rowMs = getRowDuration(pattern.bpm);
+            current.rowCount = pattern.rowCount;
+            current.lastRow = null;
+            helper.invokeMethod('OnPatternStarted', index);
+        }
     };
 
-    runTransport({ helper, rowMs, start, tick, stop: () => queues.forEach(queue => queue.stop()) });
+    const { bpm, rowCount } = patterns[order[index]];
+    runTransport({ helper, rowMs: getRowDuration(bpm), rowCount, start, tick, stop: () => queues.forEach(queue => queue.stop()) });
     return true;
 }
 
 // The other notes of the pattern are played during the recording
-export async function startRecording(helper, otherNotes: PatternNote[], sampleId: string | null, bpm: number) {
+export async function startRecording(helper, pattern: PlayedPattern, sampleId: string | null) {
     stopTransport();
     if (!output)
         return false;
@@ -487,16 +506,17 @@ export async function startRecording(helper, otherNotes: PatternNote[], sampleId
     if (!output)
         return false;
 
-    const rowMs = getRowDuration(bpm);
+    const { rowCount } = pattern;
+    const rowMs = getRowDuration(pattern.bpm);
     const start = performance.now() + getStartDelay(true) + ROWS_PER_BAR * rowMs; // One bar of count-in
-    const end = start + ROW_COUNT * rowMs;
-    const queues = createQueues(otherNotes, rowMs, start, () => false);
+    const end = start + rowCount * rowMs;
+    const queues = createQueues([pattern], [0], 0, start, () => false);
     const heldNotes = new Map<number, { row: number, velocity: number, time: number }>();
     let nextBeat = -ROWS_PER_BAR;
 
     const tick = (now: number) => {
         syncClock();
-        while (nextBeat < ROW_COUNT && start + nextBeat * rowMs <= now + SAMPLE_LOOKAHEAD_MS) {
+        while (nextBeat < rowCount && start + nextBeat * rowMs <= now + SAMPLE_LOOKAHEAD_MS) {
             playClick(getSyncedTime(start + nextBeat * rowMs), nextBeat % ROWS_PER_BAR === 0);
             nextBeat += ROWS_PER_BEAT;
         }
@@ -516,7 +536,7 @@ export async function startRecording(helper, otherNotes: PatternNote[], sampleId
             row: note.row,
             key,
             velocity: note.velocity,
-            length: Math.max(1, Math.min(length, ROW_COUNT - note.row))
+            length: Math.max(1, Math.min(length, rowCount - note.row))
         });
     };
 
@@ -524,7 +544,7 @@ export async function startRecording(helper, otherNotes: PatternNote[], sampleId
         noteOff(key, time);
 
         const row = Math.round((time - start) / rowMs);
-        if (row >= 0 && row < ROW_COUNT)
+        if (row >= 0 && row < rowCount)
             heldNotes.set(key, { row, velocity, time });
     };
 
@@ -534,7 +554,7 @@ export async function startRecording(helper, otherNotes: PatternNote[], sampleId
         queues.forEach(queue => queue.stop());
     };
 
-    runTransport({ helper, rowMs, start, tick, stop, noteOn, noteOff, sampleId });
+    runTransport({ helper, rowMs, rowCount, start, tick, stop, noteOn, noteOff, sampleId });
     return true;
 }
 
@@ -544,12 +564,19 @@ function getStartDelay(hasAudio: boolean) {
 }
 
 // The GO:KEYS and the computer do not need the same advance
-function createQueues(notes: PatternNote[], rowMs: number, start: number, canLoop: () => boolean): NoteQueue[] {
+function createQueues(patterns: PlayedPattern[], order: number[], firstIndex: number, start: number, canLoop: () => boolean): NoteQueue[] {
     const keyboardNotes = new Map<number, number>(); // key => time of the note on
     const voices = new Map<string, Voice>();
+    let currentTone = '';
     const getVoiceId = (note: PatternNote) => `${note.sampleId} ${note.key}`;
 
-    const keyboardQueue = createQueue(notes.filter(note => !note.sampleId), rowMs, start, LOOKAHEAD_MS, canLoop, {
+    const keyboardQueue = createQueue(getSteps(patterns, order, note => !note.sampleId), firstIndex, start, LOOKAHEAD_MS, canLoop, {
+        startPattern: ({ tone }, time) => {
+            if (!tone || currentTone === JSON.stringify(tone))
+                return;
+            currentTone = JSON.stringify(tone);
+            sendTone(4, tone.msb, tone.lsb, tone.pc, time - TONE_ADVANCE_MS);
+        },
         noteOn: (note, time) => {
             keyboardNotes.set(note.key, time);
             sendNoteOn(note.key, note.velocity, time);
@@ -562,7 +589,7 @@ function createQueues(notes: PatternNote[], rowMs: number, start: number, canLoo
         stop: () => keyboardNotes.forEach((time, key) => sendNoteOff(key, Math.max(performance.now(), time + NOTE_GAP_MS)))
     });
 
-    const sampleQueue = createQueue(notes.filter(note => note.sampleId), rowMs, start, SAMPLE_LOOKAHEAD_MS, canLoop, {
+    const sampleQueue = createQueue(getSteps(patterns, order, note => !!note.sampleId), firstIndex, start, SAMPLE_LOOKAHEAD_MS, canLoop, {
         noteOn: (note, time) => {
             const voice = startSample(note.sampleId, note.key, note.velocity, getSyncedTime(time + sampleDelay));
             if (voice)
@@ -578,28 +605,50 @@ function createQueues(notes: PatternNote[], rowMs: number, start: number, canLoo
     return [keyboardQueue, sampleQueue];
 }
 
+interface QueueStep { events: PatternEvent[]; duration: number; pattern: PlayedPattern; }
+
 interface QueueOutput {
+    startPattern?: (pattern: PlayedPattern, time: number) => void;
     noteOn: (note: PatternNote, time: number) => void;
     noteOff: (note: PatternNote, time: number) => void;
     stop: () => void;
 }
 
-function createQueue(notes: PatternNote[], rowMs: number, start: number, lookahead: number, canLoop: () => boolean, queueOutput: QueueOutput): NoteQueue {
-    const events = getPatternEvents(notes, rowMs);
-    let passStart = start;
-    let index = 0;
+function getSteps(patterns: PlayedPattern[], order: number[], filter: (note: PatternNote) => boolean): QueueStep[] {
+    const steps = patterns.map(pattern => {
+        const rowMs = getRowDuration(pattern.bpm);
+        return { events: getPatternEvents(pattern.notes.filter(filter), rowMs, pattern.rowCount), duration: pattern.rowCount * rowMs, pattern };
+    });
+    return order.map(index => steps[index]);
+}
+
+function createQueue(steps: QueueStep[], firstIndex: number, start: number, lookahead: number, canLoop: () => boolean, queueOutput: QueueOutput): NoteQueue {
+    let stepIndex = firstIndex;
+    let stepStart = start;
+    let index = -1; // -1: the pattern is not started
 
     const tick = (now: number) => {
-        while (events.length > 0) {
-            if (index === events.length) {
-                if (!canLoop())
+        while (true) {
+            const { events, duration, pattern } = steps[stepIndex];
+            if (index === -1) {
+                if (stepStart > now + lookahead)
                     return;
-                passStart += ROW_COUNT * rowMs;
+                queueOutput.startPattern?.(pattern, stepStart);
                 index = 0;
             }
 
+            if (index === events.length) {
+                // Not before it is necessary: the loop can be turned off in the meantime
+                if (stepStart + duration > now + lookahead || (stepIndex === steps.length - 1 && !canLoop()))
+                    return;
+                stepStart += duration;
+                stepIndex = (stepIndex + 1) % steps.length;
+                index = -1;
+                continue;
+            }
+
             const { offset, note, isOn } = events[index];
-            const time = passStart + offset;
+            const time = stepStart + offset;
             if (time > now + lookahead)
                 return;
             index++;
@@ -632,7 +681,7 @@ function runTransport(options: Omit<Transport, 'timer' | 'lastRow'>) {
     const current: Transport = { ...options, lastRow: null, timer: 0 };
     const tick = () => {
         const now = performance.now();
-        current.tick(now);
+        current.tick(now, current);
         if (transport === current)
             notifyRow(current, now);
     };
@@ -644,7 +693,7 @@ function runTransport(options: Omit<Transport, 'timer' | 'lastRow'>) {
 function notifyRow(current: Transport, now: number) {
     let row = Math.floor((now - current.start) / current.rowMs);
     if (row >= 0)
-        row %= ROW_COUNT;
+        row = Math.min(row, current.rowCount - 1);
     else if (!current.noteOn || row < -ROWS_PER_BAR)
         return; // Start delay: only a recording has a count-in
 
@@ -659,11 +708,11 @@ function getRowDuration(bpm: number) {
 }
 
 // A note ends at the latest when its key is played again, or at the end of the pattern
-function getPatternEvents(notes: PatternNote[], rowMs: number): PatternEvent[] {
+function getPatternEvents(notes: PatternNote[], rowMs: number, rowCount: number): PatternEvent[] {
     return notes
         .flatMap(note => {
             const nextRows = notes.filter(n => n.sampleId === note.sampleId && n.key === note.key && n.row > note.row).map(n => n.row);
-            const endRow = Math.min(note.row + note.length, ROW_COUNT, ...nextRows);
+            const endRow = Math.min(note.row + note.length, rowCount, ...nextRows);
             return [
                 { offset: note.row * rowMs, note, isOn: true },
                 { offset: endRow * rowMs - NOTE_GAP_MS, note, isOn: false }

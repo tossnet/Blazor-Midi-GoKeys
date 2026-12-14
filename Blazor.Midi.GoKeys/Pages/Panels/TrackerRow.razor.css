@@ -15,6 +15,10 @@ li {
         color: #a0c4ff;
     }
 
+    li.unplayed {
+        opacity: 0.35;
+    }
+
     /* Its background is the bar of TrackerPanel */
     li.current {
         color: #0d1e3e;

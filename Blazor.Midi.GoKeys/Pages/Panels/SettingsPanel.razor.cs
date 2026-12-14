@@ -92,8 +92,8 @@ public partial class SettingsPanel : IDisposable
                 return;
             }
 
-            var question = $"Replace your color, your {ConfigService.Config.ToneLists.Count} list(s) and your {ConfigService.Config.Patterns.Count} pattern(s) "
-                + $"with the color, the {config.ToneLists.Count} list(s) and the {config.Patterns.Count} pattern(s) of '{e.File.Name}'?";
+            var question = $"Replace your color, your {ConfigService.Config.ToneLists.Count} list(s), your {ConfigService.Config.Patterns.Count} pattern(s) and your {ConfigService.Config.Songs.Count} song(s) "
+                + $"with the color, the {config.ToneLists.Count} list(s), the {config.Patterns.Count} pattern(s) and the {config.Songs.Count} song(s) of '{e.File.Name}'?";
             if (js.Invoke<bool>("confirm", question))
             {
                 ConfigService.Replace(config);

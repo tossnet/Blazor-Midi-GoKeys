@@ -32,12 +32,17 @@ public interface IPatternService
     void Select(string name);
 
     /// <summary>
-    /// Adds patterns, whose names must be free, and selects the first one.
+    /// Selects the pattern being played in a song. Not saved: it happens while playing, and would slow it down.
     /// </summary>
-    void AddRange(List<Pattern> patterns);
+    void Follow(Pattern pattern);
 
     /// <summary>
-    /// Deletes all the patterns imported from a module (<see cref="Pattern.Module"/>).
+    /// Adds the patterns of a module and its song, whose names must be free. Selects the song and its first pattern.
+    /// </summary>
+    void AddModule(List<Pattern> patterns, Song song);
+
+    /// <summary>
+    /// Deletes the song and all the patterns imported from a module (<see cref="Pattern.Module"/>).
     /// </summary>
     void RemoveModule(string module);
 
@@ -45,4 +50,9 @@ public interface IPatternService
     /// Changes the tempo of the active pattern, within the allowed range. Creates a pattern if there is none.
     /// </summary>
     void SetBpm(int bpm);
+
+    /// <summary>
+    /// Changes the number of rows played in the active pattern, within the allowed range. Creates a pattern if there is none.
+    /// </summary>
+    void SetPlayedRows(int count);
 }

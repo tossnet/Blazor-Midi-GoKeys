@@ -23,6 +23,11 @@ public class Pattern
     public int Bpm { get; set; } = DefaultBpm;
 
     /// <summary>
+    /// The pattern ends after these rows. The notes of the next ones are kept, but not played.
+    /// </summary>
+    public int PlayedRows { get; set; } = RowCount;
+
+    /// <summary>
     /// Name given to the Amiga module it was imported from, null for the other patterns.
     /// </summary>
     public string? Module { get; set; }

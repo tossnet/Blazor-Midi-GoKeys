@@ -67,12 +67,13 @@ public static class ModuleReader
 
         var samples = ReadSamples(file, samplesOffset);
         var song = new SongReader(file, channelCount, samples);
-        var patterns = song.Read(orders);
+        var (patterns, order) = song.Read(orders);
         var usedSamples = patterns.SelectMany(p => p.TrackSamples).ToHashSet();
 
         module = new Module(
             GetText(file.AsSpan(0, TitleLength)),
             patterns,
+            order,
             [.. samples.Where(s => usedSamples.Contains(s.Number))],
             song.HasIgnoredEffects,
             song.IgnoredNoteCount);
@@ -149,25 +150,28 @@ public static class ModuleReader
 
         public int IgnoredNoteCount { get; private set; }
 
-        public List<ModulePattern> Read(byte[] orders)
+        public (List<ModulePattern> Patterns, List<int> Order) Read(byte[] orders)
         {
             var patterns = new List<ModulePattern>();
-            var knownPatterns = new HashSet<int>();
+            var order = new List<int>();
+            var indexes = new Dictionary<byte, int>();
 
-            foreach (var order in orders)
+            foreach (var number in orders)
             {
                 // Also read when it is already known, for the state it leaves
-                var (bpm, notes) = ReadPattern(order);
-                if (knownPatterns.Add(order))
+                var (bpm, playedRows, notes) = ReadPattern(number);
+                if (indexes.TryAdd(number, patterns.Count))
                 {
-                    patterns.Add(AssignTracks(bpm, notes));
+                    patterns.Add(AssignTracks(bpm, playedRows, notes));
                 }
+
+                order.Add(indexes[number]);
             }
 
-            return patterns;
+            return (patterns, order);
         }
 
-        private (int Bpm, List<ChannelNote> Notes) ReadPattern(int index)
+        private (int Bpm, int PlayedRows, List<ChannelNote> Notes) ReadPattern(int index)
         {
             var notes = new List<ChannelNote>();
             var duration = 0.0;
@@ -212,7 +216,7 @@ public static class ModuleReader
 
             // Average: many songs alternate two speeds to make a swing
             var bpm = 60000 / (duration / rowCount * Pattern.RowsPerBeat);
-            return (Math.Clamp((int)Math.Round(bpm), Pattern.MinBpm, Pattern.MaxBpm), notes);
+            return (Math.Clamp((int)Math.Round(bpm), Pattern.MinBpm, Pattern.MaxBpm), rowCount, notes);
         }
 
         private Cell ReadCell(int pattern, int row, int channel)
@@ -308,7 +312,7 @@ public static class ModuleReader
         /// <summary>
         /// In the app, a track has only one sound: one for each sample of each channel.
         /// </summary>
-        private ModulePattern AssignTracks(int bpm, List<ChannelNote> notes)
+        private ModulePattern AssignTracks(int bpm, int playedRows, List<ChannelNote> notes)
         {
             // A sound cannot play a key twice on the same row: keep the loudest one
             var tracks = notes
@@ -323,6 +327,7 @@ public static class ModuleReader
             tracks = [.. tracks.Take(Pattern.MaxColumns).OrderBy(g => g.Key)];
             return new ModulePattern(
                 bpm,
+                playedRows,
                 [.. tracks.Select(g => g.Key.Sample)],
                 [.. tracks.SelectMany((g, column) => g.Select(n => n.Note with { Column = column }))]);
         }

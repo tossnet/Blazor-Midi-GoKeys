@@ -31,14 +31,16 @@ public class ModuleService(IAppConfigService configService, IPatternService patt
         var couldSave = configService.StorageError is null;
         var previousPattern = patternService.Selected?.Name;
 
-        patternService.AddRange([.. module.Patterns.Select((p, i) => new Pattern
+        List<Pattern> patterns = [.. module.Patterns.Select((p, i) => new Pattern
         {
-            Name = GetPatternName(name, i),
+            Name = $"{name} {i + 1:00}",
             Bpm = p.Bpm,
+            PlayedRows = p.PlayedRows,
             Module = name,
             TrackSamples = [.. p.TrackSamples.Select(number => samples[number].Id)],
             Notes = p.Notes
-        })]);
+        })];
+        patternService.AddModule(patterns, new Song { Name = name, Module = name, Patterns = [.. module.Order.Select(i => patterns[i].Name)] });
 
         if (couldSave && configService.StorageError is not null)
         {
@@ -51,7 +53,7 @@ public class ModuleService(IAppConfigService configService, IPatternService patt
             return new ModuleImport(false, $"'{fileName}' was not imported: there is not enough space in the browser storage. Delete some patterns first.");
         }
 
-        var message = $"'{name}' is imported: {module.Patterns.Count} pattern(s), {samples.Count} sample(s).";
+        var message = $"'{name}' is imported: {module.Patterns.Count} pattern(s), {samples.Count} sample(s). Press \"song\" to play them all.";
         if (module.HasIgnoredEffects)
         {
             message += " Some of its effects are not played.";
@@ -81,8 +83,6 @@ public class ModuleService(IAppConfigService configService, IPatternService patt
         }
     }
 
-    private static string GetPatternName(string module, int index) => $"{module} {index + 1:00}";
-
     /// <summary>
     /// On the Amiga, the type comes first: mod.title
     /// </summary>
@@ -95,6 +95,8 @@ public class ModuleService(IAppConfigService configService, IPatternService patt
     private bool IsModuleNameUsed(string name)
         => patternService.Patterns.Any(p => string.Equals(p.Module, name, StringComparison.OrdinalIgnoreCase)
                 || p.Name.StartsWith($"{name} ", StringComparison.OrdinalIgnoreCase))
+            || configService.Config.Songs.Any(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(s.Module, name, StringComparison.OrdinalIgnoreCase))
             || sampleService.Samples.Any(s => string.Equals(s.Module, name, StringComparison.OrdinalIgnoreCase));
 
     private static string GetFreeName(string name, Func<string, bool> isUsed)

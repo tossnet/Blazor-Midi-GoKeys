@@ -7,7 +7,7 @@ namespace Blazor.Midi.GoKeys.Pages;
 /// </summary>
 public partial class TrackerRow
 {
-    private (IReadOnlyList<PatternNote?> Notes, bool IsCurrent, int? CursorColumn)? _previous;
+    private (IReadOnlyList<PatternNote?> Notes, bool IsCurrent, bool IsPlayed, int? CursorColumn)? _previous;
     private bool _shouldRender;
 
     /// <summary />
@@ -27,6 +27,12 @@ public partial class TrackerRow
     public bool IsCurrent { get; set; }
 
     /// <summary>
+    /// False after the end of the pattern
+    /// </summary>
+    [Parameter]
+    public bool IsPlayed { get; set; } = true;
+
+    /// <summary>
     /// Null when the cursor is on another row
     /// </summary>
     [Parameter]
@@ -41,10 +47,11 @@ public partial class TrackerRow
     {
         _shouldRender = _previous is not { } previous
             || previous.IsCurrent != IsCurrent
+            || previous.IsPlayed != IsPlayed
             || previous.CursorColumn != CursorColumn
             || !previous.Notes.SequenceEqual(Notes);
 
-        _previous = (Notes, IsCurrent, CursorColumn);
+        _previous = (Notes, IsCurrent, IsPlayed, CursorColumn);
     }
 
     /// <summary />
@@ -52,6 +59,7 @@ public partial class TrackerRow
 
     private string? RowClass
         => IsCurrent ? "current"
+         : !IsPlayed ? "unplayed"
          : Row % Pattern.RowsPerBeat == 0 ? "beat"
          : null;
 

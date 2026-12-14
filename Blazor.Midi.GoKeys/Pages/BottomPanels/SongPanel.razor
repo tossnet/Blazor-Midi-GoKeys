@@ -1,0 +1,87 @@
+@namespace Blazor.Midi.GoKeys.Pages
+
+<div class="box box-9 song-panel">
+	<div class="song-controls">
+		@if (SongService.Selected is Song selected)
+		{
+			<select class="song-select"
+					aria-label="Song"
+					disabled="@IsRunning"
+					value="@selected.Name"
+					@onchange="OnSongChanged">
+				@foreach (var song in SongService.Songs)
+				{
+					<option @key="song" value="@song.Name">@song.Name</option>
+				}
+			</select>
+		}
+		@* The dialogs of the browser would freeze the running song *@
+		<div class="song-buttons">
+			<GKButton Caption="@(IsRunning ? "stop" : "play")"
+					  title="Play the song from the highlighted pattern"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(!IsRunning && SongService.Selected is not { Patterns.Count: > 0 })"
+					  OnClick="PlayOrStopAsync" />
+			<GKButton Caption="add"
+					  title="Add the pattern of the tracker at the end of the song"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(IsRunning || SongService.Selected is null || PatternService.Selected is null)"
+					  OnClick="AddPattern" />
+			<GKButton Caption="new"
+					  title="New song"
+					  Appearance="Appearance.Extended"
+					  Disabled="@IsRunning"
+					  OnClick="CreateSong" />
+			<GKButton Caption="rename"
+					  title="Rename the song"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(IsRunning || SongService.Selected is null)"
+					  OnClick="RenameSong" />
+			<GKButton Caption="delete"
+					  title="Delete the song, but not its patterns"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(IsRunning || SongService.Selected is null)"
+					  OnClick="DeleteSong" />
+		</div>
+	</div>
+
+	<div class="song-content" @ref="_content">
+		@if (_isStartRefused)
+		{
+			<p role="alert">Nothing to play: the patterns are empty, or the keyboard is not connected (press "demo" to try without it).</p>
+		}
+
+		@if (SongService.Selected is not Song current)
+		{
+			<p>Press "new" to create your first song, then "add" to put the pattern of the tracker (f2) in it.</p>
+		}
+		else if (current.Patterns.Count == 0)
+		{
+			<p>This song is empty: choose a pattern in the tracker (f2), then press "add".</p>
+		}
+		else
+		{
+			<ol class="song-patterns">
+				@for (var i = 0; i < current.Patterns.Count; i++)
+				{
+					var index = i;
+					<li class="@(index == CurrentIndex ? "current" : null)">
+						<button class="pattern-name"
+								title="Show the pattern, and start from it"
+								disabled="@IsRunning"
+								@onclick="() => GoTo(index)">@(index + 1). @current.Patterns[index]</button>
+						<button title="Move up"
+								disabled="@(IsRunning || index == 0)"
+								@onclick="() => SongService.MovePattern(index, -1)">▲</button>
+						<button title="Move down"
+								disabled="@(IsRunning || index == current.Patterns.Count - 1)"
+								@onclick="() => SongService.MovePattern(index, 1)">▼</button>
+						<button title="Remove from the song"
+								disabled="@IsRunning"
+								@onclick="() => SongService.RemovePatternAt(index)">×</button>
+					</li>
+				}
+			</ol>
+		}
+	</div>
+</div>

@@ -61,6 +61,16 @@ public class AppConfig
     /// Not required: the first configurations were saved without patterns.
     /// </summary>
     public List<Pattern> Patterns { get; set; } = [];
+
+    /// <summary>
+    /// Name of the active song
+    /// </summary>
+    public string? SelectedSong { get; set; }
+
+    /// <summary>
+    /// Not required, as the patterns.
+    /// </summary>
+    public List<Song> Songs { get; set; } = [];
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]

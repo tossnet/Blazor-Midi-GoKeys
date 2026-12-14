@@ -94,7 +94,7 @@ public class AppConfigService(IJSInProcessRuntime js) : IAppConfigService
         if (config.Version > AppConfig.CurrentVersion)
             return "it comes from a more recent version of the app.";
 
-        if (config.Version < 1 || config.ToneLists is null || config.Patterns is null)
+        if (config.Version < 1 || config.ToneLists is null || config.Patterns is null || config.Songs is null)
             return "this is not a valid configuration file.";
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -116,6 +116,7 @@ public class AppConfigService(IJSInProcessRuntime js) : IAppConfigService
         {
             if (pattern is null || string.IsNullOrWhiteSpace(pattern.Name)
                 || pattern.Bpm is < Pattern.MinBpm or > Pattern.MaxBpm
+                || pattern.PlayedRows is < 1 or > Pattern.RowCount
                 || pattern.TrackSamples is null || pattern.TrackSamples.Count > Pattern.MaxColumns
                 || pattern.Notes is null || !pattern.Notes.All(IsValid))
                 return "it contains an invalid pattern.";
@@ -129,6 +130,20 @@ public class AppConfigService(IJSInProcessRuntime js) : IAppConfigService
             {
                 pattern.Notes = Pattern.AssignColumns(pattern.Notes);
             }
+        }
+
+        var patternNames = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        names.Clear();
+        foreach (var song in config.Songs)
+        {
+            if (song is null || string.IsNullOrWhiteSpace(song.Name) || song.Patterns is null)
+                return "it contains an invalid song.";
+
+            song.Name = song.Name.Trim();
+            if (!names.Add(song.Name))
+                return $"it contains several songs named '{song.Name}'.";
+
+            song.Patterns.RemoveAll(p => p is null || !patternNames.Contains(p));
         }
 
         return null;

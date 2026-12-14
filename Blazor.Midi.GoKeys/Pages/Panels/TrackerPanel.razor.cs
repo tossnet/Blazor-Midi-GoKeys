@@ -86,6 +86,9 @@ public partial class TrackerPanel : IDisposable
     }
 
     /// <summary />
+    private int PlayedRows => PatternService.Selected?.PlayedRows ?? Pattern.RowCount;
+
+    /// <summary />
     private bool HasSamples => PatternService.Selected?.TrackSamples.Count > 0;
 
     /// <summary />
@@ -304,7 +307,7 @@ public partial class TrackerPanel : IDisposable
     private async Task DeleteModuleAsync(string module)
     {
         var count = PatternService.Patterns.Count(p => p.Module == module);
-        if (js.Invoke<bool>("confirm", $"Delete the {count} pattern(s) of the module '{module}', and its samples that no other pattern uses?"))
+        if (js.Invoke<bool>("confirm", $"Delete the song and the {count} pattern(s) of the module '{module}', and its samples that no other pattern uses?"))
         {
             _moduleImport = null;
             await ModuleService.RemoveAsync(module);

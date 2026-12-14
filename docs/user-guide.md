@@ -10,6 +10,7 @@ This guide explains how to use [Midi Go:Keys](https://tossnet.github.io/Blazor-M
 - [The screen](#the-screen)
 - [Choose a tone (f1)](#choose-a-tone-f1)
 - [Record and edit patterns (f2)](#record-and-edit-patterns-f2)
+- [Chain patterns into a song](#chain-patterns-into-a-song)
 - [Keep your favorite tones in lists (f3)](#keep-your-favorite-tones-in-lists-f3)
 - [Record the sound of your keyboard (audio)](#record-the-sound-of-your-keyboard-audio)
 - [Play your own samples](#play-your-own-samples)
@@ -66,6 +67,7 @@ Press **demo** again to leave the demo.
 | **f2** (Tracker) | Shows the patterns |
 | **f3** (Presets) | Shows your tone lists in place of the piano; press again to get the piano back |
 | **f4** (Setting) | Colors and backup |
+| **song** | Shows your songs in place of the piano; press again to get the piano back |
 | **audio** | Records the sound of the keyboard and manages your samples |
 
 You can play the on-screen piano with the mouse, or with several fingers on a touch screen. A note lasts as long as you hold the key.
@@ -86,7 +88,7 @@ Click a tone to select it: the keyboard switches to it and plays a short preview
 
 ## Record and edit patterns (f2)
 
-A pattern is a short piece of music: 4 bars of 4/4, shown as a grid of 64 rows. Time goes from top to bottom, with 4 rows for each beat. The highlighted bar in the middle never moves: the pattern scrolls behind it, as in ProTracker. Each column is a track, which plays one note at a time.
+A pattern is a short piece of music: up to 4 bars of 4/4, shown as a grid of 64 rows. Time goes from top to bottom, with 4 rows for each beat. The highlighted bar in the middle never moves: the pattern scrolls behind it, as in ProTracker. Each column is a track, which plays one note at a time.
 
 ### Record
 
@@ -95,7 +97,7 @@ A pattern is a short piece of music: 4 bars of 4/4, shown as a grid of 64 rows. 
 3. Press **record**. You hear one bar of metronome to get ready.
 4. Play. The notes appear in the grid, aligned to the nearest row.
 
-The recording stops by itself after 4 bars; press **stop** to end it sooner. If you have no pattern yet, the app creates "Pattern 1".
+The recording stops by itself at the end of the pattern; press **stop** to end it sooner. If you have no pattern yet, the app creates "Pattern 1".
 
 The app records the sound of the selected track: the GO:KEYS, unless you chose a [sample](#play-your-own-samples) for it. Recording again replaces the notes of this sound, after asking you. If you play nothing, the old notes are kept. The tracks that use another sound are not changed: you hear them while you record.
 
@@ -156,6 +158,10 @@ The keys play nothing while you are in a field or a list, such as **BPM** or **S
 
 An empty track is always added on the right, up to 16 tracks.
 
+### Make a shorter pattern
+
+**Rows** sets where the pattern ends: 64 for 4 bars, 48 for 3 bars, 32 for 2 bars, and so on. The rows after the end are dimmed. Their notes are kept but not played, and come back if you increase **Rows** again.
+
 ### Manage your patterns
 
 Use **new**, **rename** and **delete**, and the list on the left to switch from one pattern to another. Every change is saved automatically.
@@ -171,25 +177,38 @@ Each sound has its own track in the file. The notes played by your samples are i
 Press **import** and choose a `.mod` file, the format of ProTracker. The app adds:
 
 - one pattern for each pattern of the song, named after the module: `title 01`, `title 02`...
+- a [song](#chain-patterns-into-a-song) that plays them in the right order,
 - the samples they use, with their loops. You also find them in the **audio** panel.
 
 In a module, a channel can change its sample at any time. Here a track has only one sound, so a channel with three samples becomes three tracks.
 
 You can then edit the patterns like your own. Select a track and choose GO:KEYS under **Sound**, for example, to play the bass line of the module with a tone of your keyboard.
 
-**delete module** deletes all the patterns of the module at once, with its samples that no other pattern uses. The samples you recorded yourself are kept.
+**delete module** deletes the song and all the patterns of the module at once, with its samples that no other pattern uses. The samples you recorded yourself are kept.
 
 The music will not be exactly the one of the Amiga:
 
-- The patterns play one at a time, not as a song.
 - The volumes, the tempo and the cut notes are kept, but not the other effects, such as slides, vibrato and arpeggios.
 - A note that goes on in the next pattern stops at the end of its own pattern.
-- A pattern that is shorter in the module ends with empty rows.
 
 The app reads modules with 31 samples and 4, 6 or 8 channels. The first modules, with 15 samples, and the compressed files are not supported.
 
 > [!NOTE]
 > A module and its samples belong to their authors, even when the download is free. Ask for their permission before you publish music made with them.
+
+## Chain patterns into a song
+
+![A song of six patterns under the tracker, with the pattern being played highlighted](images/song.png)
+
+1. Press **song**, then **new**, and give the song a name.
+2. In the tracker (**f2**), choose a pattern in the list on the left, then press **add** in the song. You can add the same pattern several times.
+3. Use ▲ and ▼ to change the order, and × to remove a pattern from the song. The pattern itself is not deleted.
+
+Press **play** next to the song to play it all. Each pattern keeps its own **BPM** and number of **Rows**. The tracker follows the song, and the GO:KEYS takes the tone of each pattern, if you chose one in the app before recording it.
+
+Click a pattern to show it in the tracker: the song will start from there. With **loop** on, in the tracker, the song goes back to the first pattern when it ends.
+
+The **play** button of the tracker still plays only the pattern you see.
 
 ## Keep your favorite tones in lists (f3)
 
@@ -258,7 +277,7 @@ If you hear the samples too early or too late compared with the GO:KEYS, change 
 
 Choose the color that matches your GO:KEYS: blue, cyan, black, red or white.
 
-Your color, tone lists and patterns are saved in this browser only. Press **download** to save them in a file. To get them back, or to use them on another device, press **load** and choose the file: it replaces what you have now.
+Your color, tone lists, patterns and songs are saved in this browser only. Press **download** to save them in a file. To get them back, or to use them on another device, press **load** and choose the file: it replaces what you have now.
 
 The samples are not in this file.
 
@@ -292,7 +311,8 @@ Still stuck? [Open an issue](https://github.com/tossnet/Blazor-Midi-GoKeys/issue
 
 ## Known limits
 
-- A pattern always lasts 4 bars of 4/4, and patterns cannot be chained into a song.
+- A pattern lasts 4 bars of 4/4 at most.
+- A song cannot be exported: only its patterns can, one by one.
 - All the GO:KEYS tracks of a pattern share the same tone. Use samples for the other sounds.
 - The app cannot follow or set the tempo of the styles of the keyboard.
 - Only notes and their volume are recorded, not the pedal or the pitch bend.

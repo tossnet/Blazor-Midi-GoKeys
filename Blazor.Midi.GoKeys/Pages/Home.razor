@@ -32,7 +32,7 @@
 			<GKButton Caption="f3"
 					  CaptionPosition="CaptionPosition.Inside"
 					  Style="flex: 1;"
-					  OnClick="TogglePresetsPanel" />
+					  OnClick="@(() => ToggleBottomPanel(nameof(PresetsPanel)))" />
 			<GKButton Caption="f4"
 					  CaptionPosition="CaptionPosition.Inside"
 					  Style="flex: 1;"
@@ -47,6 +47,12 @@
 				  ShowIndicator="true"
 				  IsIndicatorOn="@(_selectedComponent?.Type == typeof(AudioPanel))"
 				  OnClick="@(() => SelectPanel(Components[nameof(AudioPanel)]))" />
+		<GKButton Caption="song"
+				  title="Chain the patterns into a song"
+				  Style="width: fit-content;"
+				  ShowIndicator="true"
+				  IsIndicatorOn="@IsBottomPanelOpen(typeof(SongPanel))"
+				  OnClick="@(() => ToggleBottomPanel(nameof(SongPanel)))" />
 	</div>
 </div>
 

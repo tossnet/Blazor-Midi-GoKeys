@@ -11,6 +11,7 @@ public partial class Home : IDisposable
     [Inject] private IAppConfigService ConfigService { get; set; } = default!;
     [Inject] private IToneListService ToneListService { get; set; } = default!;
     [Inject] private ISampleService SampleService { get; set; } = default!;
+    [Inject] private IPatternTransportService Transport { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
 
     private IJSInProcessObjectReference? JsModule { get; set; } = default!;
@@ -68,12 +69,17 @@ public partial class Home : IDisposable
             Parameters = {
                         [nameof(PresetsPanel.OnToneClickCallback)] = EventCallback.Factory.Create<Tone>(this, OnListToneClick)
                      }
+        },
+        [nameof(SongPanel)] = new ComponentMetadata()
+        {
+            Type = typeof(SongPanel),
         }
     };
 
     protected override async Task OnInitializedAsync()
     {
         ConfigService.Load();
+        Transport.ToneChanged += OnSongToneChanged;
 
         // Dont forget that the 'Web MIDI API' is asynchronous
         JsModule ??= await js.InvokeAsync<IJSInProcessObjectReference>("import", "./Pages/Home.razor.js");
@@ -168,14 +174,15 @@ public partial class Home : IDisposable
     }
 
     /// <summary />
-    private bool IsPresetsPanelOpen => _selectedBottomComponent?.Type == typeof(PresetsPanel);
+    private bool IsBottomPanelOpen(Type type) => _selectedBottomComponent?.Type == type;
 
     /// <summary>
-    /// The tone lists take the place of the piano
+    /// The tone lists and the songs take the place of the piano
     /// </summary>
-    private void TogglePresetsPanel()
+    private void ToggleBottomPanel(string name)
     {
-        SelectBottomPanel(BottomComponents[IsPresetsPanelOpen ? nameof(KeyboardPanel) : nameof(PresetsPanel)]);
+        var component = BottomComponents[name];
+        SelectBottomPanel(IsBottomPanelOpen(component.Type) ? BottomComponents[nameof(KeyboardPanel)] : component);
     }
 
     /// <summary>
@@ -192,7 +199,7 @@ public partial class Home : IDisposable
             case nameof(SettingsPanel): indexes.Add(3); break;
         }
 
-        if (IsPresetsPanelOpen) indexes.Add(2);
+        if (IsBottomPanelOpen(typeof(PresetsPanel))) indexes.Add(2);
 
         return indexes;
     }
@@ -210,9 +217,9 @@ public partial class Home : IDisposable
     {
         ToneListService.AddTone(tone.Num!);
 
-        if (!IsPresetsPanelOpen)
+        if (!IsBottomPanelOpen(typeof(PresetsPanel)))
         {
-            TogglePresetsPanel();
+            ToggleBottomPanel(nameof(PresetsPanel));
         }
     }
 
@@ -223,6 +230,16 @@ public partial class Home : IDisposable
 
         JsModule?.InvokeVoid("sendProgramChange", 4, tone.MSB, tone.LSB, tone.PC, playPreview);
         UpdateMainContent();
+    }
+
+    /// <summary>
+    /// The keyboard already has it: only the LCD must follow
+    /// </summary>
+    private void OnSongToneChanged(Tone tone)
+    {
+        _selectedtone = tone;
+        UpdateMainContent();
+        StateHasChanged();
     }
 
     /// <summary />
@@ -246,6 +263,7 @@ public partial class Home : IDisposable
     /// <summary />
     public void Dispose()
     {
+        Transport.ToneChanged -= OnSongToneChanged;
         JsModule?.Dispose();
     }
 }

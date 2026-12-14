@@ -1,6 +1,7 @@
+.played-rows,
 .sample-delay {
-    display: block;
-    margin-top: 12px;
+    display: inline-block;
+    margin: 12px 4px 0 0;
 }
 
 .tracker-controls {
@@ -54,6 +55,13 @@
 .number-input {
     width: 72px;
 }
+
+    /* Both on the same line */
+    .played-rows .number-input,
+    .sample-delay .number-input {
+        width: 58px;
+        padding: 6px;
+    }
 
     .number-input:disabled {
         opacity: 0.4;

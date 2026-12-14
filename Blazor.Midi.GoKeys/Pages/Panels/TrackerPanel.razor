@@ -92,6 +92,17 @@
 			   hidden
 			   OnChange="ImportAsync" />
 
+	<label class="played-rows" title="The pattern ends after these rows">
+		Rows
+		<input class="number-input"
+			   type="number"
+			   min="1"
+			   max="@Pattern.RowCount"
+			   disabled="@IsRunning"
+			   @bind:get="PlayedRows"
+			   @bind:set="PatternService.SetPlayedRows" />
+	</label>
+
 	@if (HasSamples)
 	{
 		<label class="sample-delay" title="Increase it if you hear the samples before the GO:KEYS">
@@ -146,6 +157,7 @@
 				<TrackerRow @key="row"
 							Row="row"
 							Notes="notes"
+							IsPlayed="@(row < PlayedRows)"
 							IsCurrent="@(row == CurrentRow)"
 							CursorColumn="@(!IsRunning && row == _cursorRow ? _cursorColumn : null)"
 							OnCellClick="OnCellClick" />

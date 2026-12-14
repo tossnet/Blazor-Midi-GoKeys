@@ -17,6 +17,7 @@ builder.Services.AddScoped<IAppConfigService, AppConfigService>();
 builder.Services.AddScoped<IToneListService, ToneListService>();
 builder.Services.AddScoped<ISampleService, SampleService>();
 builder.Services.AddScoped<IPatternService, PatternService>();
+builder.Services.AddScoped<ISongService, SongService>();
 builder.Services.AddScoped<IModuleService, ModuleService>();
 builder.Services.AddScoped<IPatternEditorService, PatternEditorService>();
 builder.Services.AddScoped<IPatternTransportService, PatternTransportService>();
