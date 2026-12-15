@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Roland GO:KEYS 3/5 Web MIDI App: Tones, Pattern Recorder, Samples</title>
+    <base href="/Blazor-Midi-GoKeys/" />
+
+    <link rel="canonical" href="https://tossnet.github.io/Blazor-Midi-GoKeys/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://tossnet.github.io/Blazor-Midi-GoKeys/" />
+    <meta property="og:title" content="Roland GO:KEYS 3/5 Web MIDI App: Tones, Pattern Recorder, Samples" />
+    <meta name="description" content="Free web app for the Roland GO:KEYS 3 and GO:KEYS 5: browse 1,200+ tones, record and edit patterns in a tracker, use your own samples, export MIDI files. No install." />
+    <meta property="og:description" content="Free web app for the Roland GO:KEYS 3 and GO:KEYS 5: browse 1,200+ tones, record and edit patterns in a tracker, use your own samples, export MIDI files. No install." />
+    <meta property="og:image" content="https://tossnet.github.io/Blazor-Midi-GoKeys/thumbnail.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The pattern tracker of the app, with its blue LCD screen" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preload" id="webassembly" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <script>
+        // Apply the saved theme before the first display. Same key as StorageKey in AppConfigService.cs
+        try {
+            const theme = JSON.parse(localStorage.getItem('Blazor-Midi-GoKeys.config'))?.theme;
+            if (theme) document.documentElement.setAttribute('data-theme', theme);
+        } catch { /* default theme */ }
+    </script>
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/midi-gokeys.css" />
+    <link rel="stylesheet" href="Blazor.Midi.GoKeys.styles.css" />
+    <script type="importmap">{
+  "imports": {
+    "./Pages/BottomPanels/KeyboardPanel.razor.js": "./Pages/BottomPanels/KeyboardPanel.razor.js?v=43c7867780b41b2700cfe450366706f3568bdc01",
+    "./Pages/BottomPanels/SongPanel.razor.js": "./Pages/BottomPanels/SongPanel.razor.js?v=43c7867780b41b2700cfe450366706f3568bdc01",
+    "./Pages/Home.razor.js": "./Pages/Home.razor.js?v=43c7867780b41b2700cfe450366706f3568bdc01",
+    "./Pages/Panels/AudioPanel.razor.js": "./Pages/Panels/AudioPanel.razor.js?v=43c7867780b41b2700cfe450366706f3568bdc01",
+    "./Pages/Panels/SampleList.razor.js": "./Pages/Panels/SampleList.razor.js?v=43c7867780b41b2700cfe450366706f3568bdc01",
+    "./Pages/Panels/SettingsPanel.razor.js": "./Pages/Panels/SettingsPanel.razor.js?v=43c7867780b41b2700cfe450366706f3568bdc01",
+    "./Pages/Panels/TrackerPanel.razor.js": "./Pages/Panels/TrackerPanel.razor.js?v=43c7867780b41b2700cfe450366706f3568bdc01"
+  }
+}</script>
+</head>
+
+<body>
+    <noscript>
+        <p>This app controls a Roland GO:KEYS 3 or GO:KEYS 5 keyboard from the browser. It needs JavaScript: please enable it, or read the <a href="https://github.com/tossnet/Blazor-Midi-GoKeys/blob/main/docs/user-guide.md">user guide</a>.</p>
+    </noscript>
+
+    <div id="app">
+        <div class="piano-loading">
+            <!-- White keys -->
+            <div class="piano-key white-key" data-note="C"></div>
+            <div class="piano-key white-key" data-note="D"></div>
+            <div class="piano-key white-key" data-note="E"></div>
+            <div class="piano-key white-key" data-note="F"></div>
+            <div class="piano-key white-key" data-note="G"></div>
+            <div class="piano-key white-key" data-note="A"></div>
+            <div class="piano-key white-key" data-note="B"></div>
+
+            <!-- Black keys -->
+            <div class="piano-key black-key" data-note="C#"></div>
+            <div class="piano-key black-key" data-note="D#"></div>
+            <div class="piano-key black-key" data-note="F#"></div>
+            <div class="piano-key black-key" data-note="G#"></div>
+            <div class="piano-key black-key" data-note="A#"></div>
+        </div>
+        <div class="loading-progress-text">Go:Keys</div>
+    </div>
+
+    <div id="blazor-error-ui">
+        An unhandled error has occurred.
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">🗙</span>
+    </div>
+
+    <script src="js/piano.js"></script>
+    <!--<script src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="true"></script>-->
+    <script src="_framework/blazor.webassembly.js" autostart="true"></script>
+    <script src="js/click.js"></script>
+</body>
+
+</html>
