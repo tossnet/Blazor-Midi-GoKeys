@@ -1,4 +1,4 @@
-# Midi Go:Keys: a web app for the Roland GO:KEYS 3 and GO:KEYS 5
+# Midi Tracker for Go:Keys: a web app for the Roland GO:KEYS 3 and GO:KEYS 5
 
 **Midi Tracker for Go:Keys** is a free web app that controls a **Roland GO:KEYS 3** or **GO:KEYS 5** keyboard from your browser, over USB or Bluetooth MIDI. Browse its 1,200+ tones, record and edit patterns in a tracker, chain them into songs, play your own samples, and export your music as MIDI or WAV files. There is nothing to install.
 
