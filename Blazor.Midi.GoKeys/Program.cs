@@ -19,6 +19,7 @@ builder.Services.AddScoped<ISampleService, SampleService>();
 builder.Services.AddScoped<IPatternService, PatternService>();
 builder.Services.AddScoped<ISongService, SongService>();
 builder.Services.AddScoped<IModuleService, ModuleService>();
+builder.Services.AddScoped<ISongFileService, SongFileService>();
 builder.Services.AddScoped<IPatternEditorService, PatternEditorService>();
 builder.Services.AddScoped<IPatternTransportService, PatternTransportService>();
 

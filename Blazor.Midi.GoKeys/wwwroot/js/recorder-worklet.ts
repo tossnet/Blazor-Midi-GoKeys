@@ -1,20 +1,24 @@
-// Runs in the audio thread, loaded by AudioPanel.razor.ts. Not in the DOM types of TypeScript:
+// Runs in the audio thread, loaded by SampleList.razor.ts. Not in the DOM types of TypeScript:
 declare class AudioWorkletProcessor { port: MessagePort; }
 declare function registerProcessor(name: string, processor: any): void;
+declare const currentTime: number;
 
 const CHUNK_FRAMES = 2048;
 
-// Sends the level of the input all the time, and the samples only when recording
+// Sends the level of the input all the time, and the samples only when recording.
+// With the samples: the context time of the first frame of the recording (startTime), to place it in time
 class RecorderProcessor extends AudioWorkletProcessor {
     private isRecording = false;
     private frames = 0;
     private chunk = this.createChunk();
+    private startTime: number | null = null;
 
     constructor() {
         super();
         this.port.onmessage = ({ data }) => {
             this.frames = data === 'stop' ? this.flush() : 0;
             this.isRecording = data === 'start';
+            this.startTime = null;
             if (data === 'stop')
                 this.port.postMessage({ type: 'stopped' });
         };
@@ -24,6 +28,9 @@ class RecorderProcessor extends AudioWorkletProcessor {
         const [left, right] = inputs[0];
         if (!left)
             return true; // The input is not started yet
+
+        if (this.isRecording && this.startTime === null)
+            this.startTime = currentTime;
 
         // The size of a chunk is a multiple of the size of a block (128)
         this.chunk[0].set(left, this.frames);
@@ -44,7 +51,8 @@ class RecorderProcessor extends AudioWorkletProcessor {
             return peak;
         });
         const channels = this.isRecording && this.frames > 0 ? this.chunk.map(samples => samples.slice(0, this.frames)) : null;
-        this.port.postMessage({ type: 'audio', peaks, channels }, channels ? channels.map(samples => samples.buffer) : []);
+        const startTime = channels ? this.startTime : null;
+        this.port.postMessage({ type: 'audio', peaks, channels, startTime }, channels ? channels.map(samples => samples.buffer) : []);
         return 0;
     }
 

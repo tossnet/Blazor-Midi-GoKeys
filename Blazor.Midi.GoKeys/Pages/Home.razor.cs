@@ -12,6 +12,7 @@ public partial class Home : IDisposable
     [Inject] private IToneListService ToneListService { get; set; } = default!;
     [Inject] private ISampleService SampleService { get; set; } = default!;
     [Inject] private IPatternTransportService Transport { get; set; } = default!;
+    [Inject] private IModuleService ModuleService { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
 
     private IJSInProcessObjectReference? JsModule { get; set; } = default!;
@@ -95,6 +96,7 @@ public partial class Home : IDisposable
         JsModule.InvokeVoid("setOnStateChangeCallback", _dotNetRef);
 
         await SampleService.InitializeAsync();
+        await ModuleService.ImportExampleAsync();
         await ToneService.InitializeAsync();
         _categories = ToneService.GetCategories();
 

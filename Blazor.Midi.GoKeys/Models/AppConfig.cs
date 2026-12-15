@@ -71,6 +71,11 @@ public class AppConfig
     /// Not required, as the patterns.
     /// </summary>
     public List<Song> Songs { get; set; } = [];
+
+    /// <summary>
+    /// The example module is imported only once: once deleted, it does not come back.
+    /// </summary>
+    public bool ExampleImported { get; set; }
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]

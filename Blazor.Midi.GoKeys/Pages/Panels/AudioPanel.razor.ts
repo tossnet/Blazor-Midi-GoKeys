@@ -1,5 +1,8 @@
 import { getFirstKey, resetFirstKey } from '../Home.razor.js';
-import { createSample, getAudioContext, resumeAudio, type AudioTake } from './SampleList.razor.js';
+import {
+    closeRecorder, connectRecorder, createSample, encodeWav, getAudioContext, getInputDevices, getInputError, openStream,
+    type AudioDevice, type AudioTake, type RecorderInput
+} from './SampleList.razor.js';
 import { downloadBlob } from './SettingsPanel.razor.js';
 
 // All the audio stays here: only the state is sent to AudioPanel.razor.cs.
@@ -8,19 +11,16 @@ import { downloadBlob } from './SettingsPanel.razor.js';
 const MAX_SECONDS = 600; // The samples are in memory: about 23 MB per minute
 const MIN_DB = -60;
 const CLIP_LEVEL = 0.999;
-const PREFERRED_INPUT = /go:?keys|roland/i;
 const DEFAULT_KEY = 60;
 
-interface Input { stream: MediaStream; source: MediaStreamAudioSourceNode; node: AudioWorkletNode; }
 interface Take extends AudioTake { key: number; isDownloaded: boolean; }
 
 let panel: HTMLElement | null = null;
 let helper = null;
 let context: AudioContext | null = null; // Set when an input is opened
-let isWorkletLoaded = false;
-let input: Input | null = null;
+let input: RecorderInput | null = null;
 let openCount = 0;
-let devices: { id: string, name: string }[] = [];
+let devices: AudioDevice[] = [];
 let error: string | null = null;
 
 let chunks: Float32Array[][] | null = null; // Not null when recording
@@ -63,82 +63,33 @@ export async function openInput(deviceId: string | null) {
     }
 
     try {
-        let stream = await getStream(deviceId);
+        const stream = await openStream(deviceId);
         await refreshDevices();
-
-        if (stream.getAudioTracks()[0].getSettings().deviceId !== deviceId) {
-            const preferred = devices.find(d => PREFERRED_INPUT.test(d.name));
-            if (preferred) {
-                stopStream(stream);
-                stream = await getStream(preferred.id);
-            }
-        }
-
+        const opened = await connectRecorder(stream);
         context = getAudioContext();
-        await resumeAudio();
-        if (!isWorkletLoaded) {
-            await context.audioWorklet.addModule('./js/recorder-worklet.js');
-            isWorkletLoaded = true;
-        }
 
         // Another input was chosen, or the panel was closed
         if (id !== openCount || !panel) {
-            stopStream(stream);
+            closeRecorder(opened);
             return;
         }
 
-        const source = context.createMediaStreamSource(stream);
-        // Always stereo: a mono input is copied to both channels
-        const node = new AudioWorkletNode(context, 'recorder', { channelCount: 2, channelCountMode: 'explicit' });
-        node.port.onmessage = ({ data }) => onWorkletMessage(data);
-        // Its output is silent: the keyboard is already heard directly. But it must be connected to run
-        source.connect(node).connect(context.destination);
+        opened.node.port.onmessage = ({ data }) => onWorkletMessage(data);
         stream.getAudioTracks()[0].onended = () => onInputLost();
-        input = { stream, source, node };
+        input = opened;
     }
     catch (e) {
         console.error('🎙️ Audio input:', e);
         if (id !== openCount)
             return;
-        error = e.name === 'NotAllowedError' ? 'The access to the audio input is blocked: allow the microphone for this site in your browser.'
-            : e.name === 'NotFoundError' ? 'No audio input was found.'
-            : `The audio input could not be opened: ${e.message}`;
+        error = getInputError(e);
     }
     notify();
-}
-
-async function getStream(deviceId: string | null): Promise<MediaStream> {
-    const audio: MediaTrackConstraints = {
-        channelCount: { ideal: 2 },
-        // Made for the voice, they damage the sound of an instrument
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false
-    };
-
-    if (deviceId) {
-        try {
-            return await navigator.mediaDevices.getUserMedia({ audio: { ...audio, deviceId: { exact: deviceId } } });
-        }
-        catch (e) {
-            if (e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError')
-                throw e;
-        }
-    }
-    return await navigator.mediaDevices.getUserMedia({ audio });
 }
 
 async function refreshDevices() {
-    const all = await navigator.mediaDevices.enumerateDevices();
-    devices = all
-        // "communications" is only a Windows shortcut to one of the others
-        .filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'communications')
-        .map((d, i) => ({ id: d.deviceId, name: d.label || `Input ${i + 1}` }));
+    devices = await getInputDevices();
     notify();
-}
-
-function stopStream(stream: MediaStream) {
-    stream.getTracks().forEach(track => track.stop());
 }
 
 function closeInput() {
@@ -146,10 +97,7 @@ function closeInput() {
     if (!input)
         return;
 
-    input.node.port.onmessage = null;
-    input.source.disconnect();
-    input.node.disconnect();
-    stopStream(input.stream);
+    closeRecorder(input);
     input = null;
     showLevel([0, 0]);
 }
@@ -280,39 +228,6 @@ export function downloadTake(fileName: string) {
 
 export async function createSampleFromTake(name: string) {
     return await createSample(take, name, take.key);
-}
-
-// PCM, 24 bits
-function encodeWav({ channels, sampleRate }: Take) {
-    const bytesPerSample = 3;
-    const frameSize = channels.length * bytesPerSample;
-    const dataSize = channels[0].length * frameSize;
-    const view = new DataView(new ArrayBuffer(44 + dataSize));
-    const writeText = (offset: number, text: string) => [...text].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
-
-    writeText(0, 'RIFF');
-    view.setUint32(4, 36 + dataSize, true);
-    writeText(8, 'WAVEfmt ');
-    view.setUint32(16, 16, true); // Size of the format
-    view.setUint16(20, 1, true); // PCM
-    view.setUint16(22, channels.length, true);
-    view.setUint32(24, sampleRate, true);
-    view.setUint32(28, sampleRate * frameSize, true);
-    view.setUint16(32, frameSize, true);
-    view.setUint16(34, bytesPerSample * 8, true);
-    writeText(36, 'data');
-    view.setUint32(40, dataSize, true);
-
-    let offset = 44;
-    for (let i = 0; i < channels[0].length; i++) {
-        for (const samples of channels) {
-            const value = Math.max(-0x800000, Math.min(0x7FFFFF, Math.round(samples[i] * 0x800000)));
-            view.setUint16(offset, value & 0xFFFF, true);
-            view.setInt8(offset + 2, value >> 16);
-            offset += bytesPerSample;
-        }
-    }
-    return new Blob([view], { type: 'audio/wav' });
 }
 
 function getDuration() {

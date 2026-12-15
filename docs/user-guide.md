@@ -12,7 +12,7 @@ This guide explains how to use [Midi Go:Keys](https://tossnet.github.io/Blazor-M
 - [Record and edit patterns (f2)](#record-and-edit-patterns-f2)
 - [Chain patterns into a song](#chain-patterns-into-a-song)
 - [Keep your favorite tones in lists (f3)](#keep-your-favorite-tones-in-lists-f3)
-- [Record the sound of your keyboard (audio)](#record-the-sound-of-your-keyboard-audio)
+- [Record the sound of your keyboard (samples)](#record-the-sound-of-your-keyboard-samples)
 - [Play your own samples](#play-your-own-samples)
 - [Colors and backup (f4)](#colors-and-backup-f4)
 - [Troubleshooting](#troubleshooting)
@@ -45,7 +45,7 @@ There is nothing to install and no account to create. Your settings, patterns an
 
 The name of the keyboard, followed by "connected", appears at the top of the LCD screen. Press the power button again to disconnect.
 
-USB is the simplest choice: it carries both the notes and the sound of the keyboard, which you need to [record the sound](#record-the-sound-of-your-keyboard-audio).
+USB is the simplest choice: it carries both the notes and the sound of the keyboard, which you need to [record the sound](#record-the-sound-of-your-keyboard-samples).
 
 ## Try it without a keyboard
 
@@ -68,7 +68,7 @@ Press **demo** again to leave the demo.
 | **f3** (Presets) | Shows your tone lists in place of the piano; press again to get the piano back |
 | **f4** (Setting) | Colors and backup |
 | **song** | Shows your songs in place of the piano; press again to get the piano back |
-| **audio** | Records the sound of the keyboard and manages your samples |
+| **samples** | Records the sound of the keyboard and manages your samples |
 
 You can play the on-screen piano with the mouse, or with several fingers on a touch screen. A note lasts as long as you hold the key.
 
@@ -166,39 +166,9 @@ An empty track is always added on the right, up to 16 tracks.
 
 Use **new**, **rename** and **delete**, and the list on the left to switch from one pattern to another. Every change is saved automatically.
 
-### Export to a MIDI file
-
-Press **export** to download the pattern as a `.mid` file, to open in music software such as a DAW or a notation editor.
-
-Each sound has its own track in the file. The notes played by your samples are included, but not the sound of the samples.
-
-### Import an Amiga module
-
-Press **import** and choose a `.mod` file, the format of ProTracker. The app adds:
-
-- one pattern for each pattern of the song, named after the module: `title 01`, `title 02`...
-- a [song](#chain-patterns-into-a-song) that plays them in the right order,
-- the samples they use, with their loops. You also find them in the **audio** panel.
-
-In a module, a channel can change its sample at any time. Here a track has only one sound, so a channel with three samples becomes three tracks.
-
-You can then edit the patterns like your own. Select a track and choose GO:KEYS under **Sound**, for example, to play the bass line of the module with a tone of your keyboard.
-
-**delete module** deletes the song and all the patterns of the module at once, with its samples that no other pattern uses. The samples you recorded yourself are kept.
-
-The music will not be exactly the one of the Amiga:
-
-- The volumes, the tempo and the cut notes are kept, but not the other effects, such as slides, vibrato and arpeggios.
-- A note that goes on in the next pattern stops at the end of its own pattern.
-
-The app reads modules with 31 samples and 4, 6 or 8 channels. The first modules, with 15 samples, and the compressed files are not supported.
-
-> [!NOTE]
-> A module and its samples belong to their authors, even when the download is free. Ask for their permission before you publish music made with them.
-
 ## Chain patterns into a song
 
-![A song of six patterns under the tracker, with the pattern being played highlighted](images/song.png)
+![The song Enigma under the tracker, with the pattern being played highlighted, and the buttons import, export, midi and wav](images/song.png)
 
 1. Press **song**, then **new**, and give the song a name.
 2. In the tracker (**f2**), choose a pattern in the list on the left, then press **add** in the song. You can add the same pattern several times.
@@ -209,6 +179,73 @@ Press **play** next to the song to play it all. Each pattern keeps its own **BPM
 Click a pattern to show it in the tracker: the song will start from there. With **loop** on, in the tracker, the song goes back to the first pattern when it ends.
 
 The **play** button of the tracker still plays only the pattern you see.
+
+### Delete a song
+
+Press **delete** in the song panel. A second question asks whether to delete its patterns too:
+
+- **OK** deletes the patterns of the song that none of your other songs uses. With a song imported from a module, it deletes all the patterns of the module and their samples.
+- **Cancel** deletes only the song: its patterns stay in the tracker.
+
+### Share a song with someone else
+
+Press **export** in the song panel to download the song as a `.gksong` file. It contains everything needed to play it on another computer: the song, all its patterns with their **BPM**, **Rows** and tones, and the samples they use, with their exact sound and loops.
+
+Send this file as you like, by email or on a USB stick. The other person opens the app, presses **import** in the song panel and chooses the file. The song, its patterns and its samples are added to theirs: nothing they already have is replaced. When a name is already used, the imported song, pattern or sample gets a number, for example `Intro (2)`.
+
+The tones of the GO:KEYS are not in the file, only their numbers: the other person needs a GO:KEYS 3 or 5 too, to hear them.
+
+### Export to a MIDI file
+
+Press **midi** in the song panel to download the whole song as a `.mid` file, to open in music software such as a DAW or a notation editor. To export a single pattern, put it alone in a song.
+
+The patterns follow one another in the order of the song, each with its own **BPM** and number of **Rows**, and the GO:KEYS track takes the tone of each pattern. Each sound has its own track in the file. The notes played by your samples are included, but not the sound of the samples.
+
+### Export to an audio file (WAV)
+
+Press **wav** in the song panel to download the whole song as a `.wav` file (stereo, 24-bit), to listen to it anywhere or to share it. It is played once from the first pattern, without loop.
+
+Your computer can make the sound of your samples, but not the sound of the GO:KEYS. So it depends on what plays in the song:
+
+- **Only samples**, as in a song imported from an [Amiga module](#import-an-amiga-module): the file is ready in a few seconds, and you hear nothing.
+- **The GO:KEYS plays too**: the app asks first, then plays the song once while it records the keyboard from its audio input, as in the [samples panel](#record-the-sound-of-your-keyboard-samples). The file is downloaded 2 seconds after the end, so that the last notes can fade out. The samples are added to the recording at their exact place.
+
+Before you record the GO:KEYS:
+
+1. Connect it with the USB cable: the app records its sound through the cable, like a microphone. Bluetooth carries only the notes.
+2. Open the **samples** panel once to check the **Audio input** and the level. The song uses the same input.
+3. Do not play over the song: everything the keyboard plays is in the file.
+
+Press **stop** to cancel: no file is made.
+
+> [!NOTE]
+> Choose the audio input of the GO:KEYS, not a microphone. A microphone would also record your samples from the speakers, and they would be heard twice.
+
+### Import an Amiga module
+
+In the song panel, press **import** and choose a `.mod` file, the format of ProTracker. The app adds:
+
+- one pattern for each pattern of the song, named after the module: `title 01`, `title 02`...
+- a [song](#chain-patterns-into-a-song) that plays them in the right order,
+- the samples they use, with their loops. You also find them in the **samples** panel.
+
+In a module, a channel can change its sample at any time. Here a track has only one sound, so a channel with three samples becomes three tracks.
+
+You can then edit the patterns like your own. Select a track and choose GO:KEYS under **Sound**, for example, to play the bass line of the module with a tone of your keyboard.
+
+The first time you open the app, it imports an example module by itself: the song **Enigma**, from the Amiga demo of the same name (released on 30 March 1991, 1st in the Anarchy Easter Conference 1991 Amiga demo competition). Press **play** in the song panel to hear it. Once deleted, it does not come back.
+
+To remove a module, [delete its song](#delete-a-song) and answer OK to the second question: the app deletes all the patterns of the module at once, with its samples that no other pattern uses. The samples you recorded yourself are kept.
+
+The music will not be exactly the one of the Amiga:
+
+- The volumes, the tempo and the cut notes are kept, but not the other effects, such as slides, vibrato and arpeggios.
+- A note that goes on in the next pattern stops at the end of its own pattern.
+
+The app reads modules with 31 samples and 4, 6 or 8 channels. The first modules, with 15 samples, and the compressed files are not supported.
+
+> [!NOTE]
+> A module and its samples belong to their authors, even when the download is free. Ask for their permission before you publish music made with them.
 
 ## Keep your favorite tones in lists (f3)
 
@@ -224,12 +261,12 @@ Click a tone, or press **prev** and **next**, to switch to it. There is no previ
 
 Press **f3** again to go back to the piano.
 
-## Record the sound of your keyboard (audio)
+## Record the sound of your keyboard (samples)
 
-![The audio panel with a level meter, the waveform of a recording and two samples](images/audio.png)
+![The samples panel with a level meter, the waveform of a recording and two samples](images/audio.png)
 
 1. Connect the keyboard with the USB cable, or plug its audio output into your computer.
-2. Press **audio**, and allow the browser to use the microphone: this is how browsers name every audio input.
+2. Press **samples**, and allow the browser to use the microphone: this is how browsers name every audio input.
 3. Check the **Audio input**. The app selects the GO:KEYS if it finds it.
 4. Play your loudest notes. The level must stay below the red zone. If the red light comes on, lower the volume, then click the meter to turn the light off.
 5. Press **record**, play, then press **stop**.
@@ -245,8 +282,8 @@ The GO:KEYS plays only one tone at a time from the app. With samples, your compu
 
 ### Create a sample
 
-1. In the **audio** panel, record a single note.
-2. Press **sample** and give it a name.
+1. In the **samples** panel, record a single note.
+2. Press **add** and give it a name.
 
 The app removes the silence at both ends and adjusts the volume. A sample lasts 30 seconds at most.
 
@@ -279,7 +316,7 @@ Choose the color that matches your GO:KEYS: blue, cyan, black, red or white.
 
 Your color, tone lists, patterns and songs are saved in this browser only. Press **download** to save them in a file. To get them back, or to use them on another device, press **load** and choose the file: it replaces what you have now.
 
-The samples are not in this file.
+The samples are not in this file. To move a song with its samples, [export it](#share-a-song-with-someone-else) from the song panel.
 
 ## Troubleshooting
 
@@ -287,13 +324,13 @@ The samples are not in this file.
 Check that it is on and that the cable can carry data, as some cables only charge. Close other music software that may be using the keyboard, reload the page and press the power button again. Check your browser in [the table above](#before-you-start).
 
 **I refused the permission by mistake.**
-Click the icon to the left of the address in your browser, allow MIDI devices (or the microphone for the audio panel), then reload the page.
+Click the icon to the left of the address in your browser, allow MIDI devices (or the microphone for the samples panel), then reload the page.
 
 **The app says "connected", but I hear nothing.**
 The GO:KEYS tones come from the keyboard, not from the computer. Check its volume and headphones. In demo mode these tones are always silent.
 
 **The GO:KEYS is not in the list of audio inputs.**
-Bluetooth MIDI carries the notes, not the sound. Use the USB cable, or an audio cable into your computer. Then open another panel and press **audio** again.
+Bluetooth MIDI carries the notes, not the sound. Use the USB cable, or an audio cable into your computer. Then open another panel and press **samples** again.
 
 **A pattern plays with the wrong tone.**
 The app only knows the tones you choose in the app, not those you choose on the keyboard. Choose the tone with **f1** before you record.
@@ -312,10 +349,10 @@ Still stuck? [Open an issue](https://github.com/tossnet/Blazor-Midi-GoKeys/issue
 ## Known limits
 
 - A pattern lasts 4 bars of 4/4 at most.
-- A song cannot be exported: only its patterns can, one by one.
 - All the GO:KEYS tracks of a pattern share the same tone. Use samples for the other sounds.
 - The app cannot follow or set the tempo of the styles of the keyboard.
 - Only notes and their volume are recorded, not the pedal or the pitch bend.
-- The samples cannot be exported, and WAV or MIDI files cannot be imported. Only [Amiga modules](#import-an-amiga-module) can.
+- A sample can only go to another browser inside a [song file](#share-a-song-with-someone-else). WAV or MIDI files cannot be imported, only song files and [Amiga modules](#import-an-amiga-module).
+- The tones of the GO:KEYS can only be in a [WAV file](#export-to-an-audio-file-wav) if they are recorded from the keyboard, in real time.
 
 Midi Go:Keys is an independent project, not affiliated with or endorsed by Roland Corporation.

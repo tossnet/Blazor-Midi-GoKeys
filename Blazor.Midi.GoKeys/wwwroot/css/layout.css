@@ -132,7 +132,8 @@ main ::-webkit-scrollbar-track {
     }
 
     /* The lists scroll in the remaining height */
-    .row-4:has(.presets-panel) {
+    .row-4:has(.presets-panel),
+    .row-4:has(.song-panel) {
         flex: 1;
         min-height: 0;
     }
@@ -257,7 +258,8 @@ main ::-webkit-scrollbar-track {
         height: auto;
     }
 
-        .row-4:has(.presets-panel) {
+        .row-4:has(.presets-panel),
+        .row-4:has(.song-panel) {
             flex: none;
         }
 

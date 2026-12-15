@@ -1,7 +1,45 @@
 namespace Blazor.Midi.GoKeys.Services;
 
-public class ModuleService(IAppConfigService configService, IPatternService patternService, ISampleService sampleService) : IModuleService
+public class ModuleService(IAppConfigService configService, IPatternService patternService, ISampleService sampleService,
+    HttpClient httpClient) : IModuleService
 {
+    // Case-sensitive on GitHub Pages
+    private const string ExampleFile = "Enigma.mod";
+
+    public async Task ImportExampleAsync()
+    {
+        if (configService.Config.ExampleImported) return;
+
+        byte[] file;
+        try
+        {
+            file = await httpClient.GetByteArrayAsync($"data/{ExampleFile}");
+        }
+        catch (HttpRequestException ex)
+        {
+            Console.WriteLine($"The example module could not be read. {ex.Message}");
+            return;
+        }
+
+        // Do not change the pattern of a user who already has some
+        var previousPattern = patternService.Selected?.Name;
+
+        var import = await ImportAsync(ExampleFile, file);
+        if (!import.IsSuccess)
+        {
+            Console.WriteLine(import.Message);
+            return;
+        }
+
+        if (previousPattern is not null)
+        {
+            patternService.Select(previousPattern);
+        }
+
+        configService.Config.ExampleImported = true;
+        configService.Save();
+    }
+
     public async Task<ModuleImport> ImportAsync(string fileName, byte[] file)
     {
         if (!ModuleReader.TryRead(file, out var module, out var error))
@@ -9,12 +47,12 @@ public class ModuleService(IAppConfigService configService, IPatternService patt
             return new ModuleImport(false, $"'{fileName}' was not imported: {error}");
         }
 
-        var name = GetFreeName(module.Title.Length > 0 ? module.Title : GetTitle(fileName), IsModuleNameUsed);
+        var name = FreeName.Get(module.Title.Length > 0 ? module.Title : GetTitle(fileName), IsNameUsed);
 
         var samples = new Dictionary<int, Sample>();
         foreach (var source in module.Samples)
         {
-            var sampleName = GetFreeName(source.Name.Length > 0 ? source.Name : $"{name} {source.Number:00}", n => sampleService.CheckName(n) is not null);
+            var sampleName = FreeName.Get(source.Name.Length > 0 ? source.Name : $"{name} {source.Number:00}", n => sampleService.CheckName(n) is not null);
             var sample = new Sample(Guid.NewGuid().ToString(), sampleName, source.RootKey, 100, source.Audio.Length,
                 source.IsLooped, source.LoopStart, source.LoopEnd, name);
 
@@ -40,7 +78,7 @@ public class ModuleService(IAppConfigService configService, IPatternService patt
             TrackSamples = [.. p.TrackSamples.Select(number => samples[number].Id)],
             Notes = p.Notes
         })];
-        patternService.AddModule(patterns, new Song { Name = name, Module = name, Patterns = [.. module.Order.Select(i => patterns[i].Name)] });
+        patternService.AddSong(patterns, new Song { Name = name, Module = name, Patterns = [.. module.Order.Select(i => patterns[i].Name)] });
 
         if (couldSave && configService.StorageError is not null)
         {
@@ -53,7 +91,7 @@ public class ModuleService(IAppConfigService configService, IPatternService patt
             return new ModuleImport(false, $"'{fileName}' was not imported: there is not enough space in the browser storage. Delete some patterns first.");
         }
 
-        var message = $"'{name}' is imported: {module.Patterns.Count} pattern(s), {samples.Count} sample(s). Press \"song\" to play them all.";
+        var message = $"'{name}' is imported: {module.Patterns.Count} pattern(s), {samples.Count} sample(s). Press \"play\" to play them all.";
         if (module.HasIgnoredEffects)
         {
             message += " Some of its effects are not played.";
@@ -92,21 +130,10 @@ public class ModuleService(IAppConfigService configService, IPatternService patt
         return string.IsNullOrWhiteSpace(title) ? "Module" : title.Trim();
     }
 
-    private bool IsModuleNameUsed(string name)
+    public bool IsNameUsed(string name)
         => patternService.Patterns.Any(p => string.Equals(p.Module, name, StringComparison.OrdinalIgnoreCase)
                 || p.Name.StartsWith($"{name} ", StringComparison.OrdinalIgnoreCase))
             || configService.Config.Songs.Any(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(s.Module, name, StringComparison.OrdinalIgnoreCase))
             || sampleService.Samples.Any(s => string.Equals(s.Module, name, StringComparison.OrdinalIgnoreCase));
-
-    private static string GetFreeName(string name, Func<string, bool> isUsed)
-    {
-        var freeName = name;
-        for (var i = 2; isUsed(freeName); i++)
-        {
-            freeName = $"{name} ({i})";
-        }
-
-        return freeName;
-    }
 }

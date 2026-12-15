@@ -44,6 +44,29 @@ public class SampleService(IJSInProcessRuntime js) : ISampleService
         return Error is null;
     }
 
+    public async Task<bool> ImportFromFileAsync(Sample sample, string fileSampleId)
+    {
+        var isImported = false;
+        await ExecuteAsync("The sample could not be saved.", async module =>
+        {
+            isImported = await module.InvokeAsync<bool>("importFileSample", fileSampleId, sample);
+            if (isImported)
+            {
+                _samples.Add(sample);
+            }
+        });
+
+        return isImported && Error is null;
+    }
+
+    public async Task ExportSongFileAsync(string fileName, string json)
+        => await (await GetModuleAsync()).InvokeVoidAsync("exportSongFile", fileName, json);
+
+    public async Task<SongFileRead> ReadSongFileAsync(string inputId)
+        => await (await GetModuleAsync()).InvokeAsync<SongFileRead>("readSongFile", inputId);
+
+    public void ClearPendingAudio() => _jsModule?.InvokeVoid("clearPendingAudio");
+
     public Task UpdateAsync(Sample sample) => ExecuteAsync("The sample could not be saved.", async module =>
     {
         // The module can move the loop a little
@@ -60,12 +83,14 @@ public class SampleService(IJSInProcessRuntime js) : ISampleService
     public Task PlayAsync(Sample sample) => ExecuteAsync("The sample could not be played.", async module =>
         await module.InvokeVoidAsync("previewSample", sample.Id, sample.RootKey, 127));
 
+    private async Task<IJSInProcessObjectReference> GetModuleAsync()
+        => _jsModule ??= await js.InvokeAsync<IJSInProcessObjectReference>("import", "./Pages/Panels/SampleList.razor.js");
+
     private async Task ExecuteAsync(string error, Func<IJSInProcessObjectReference, Task> action)
     {
         try
         {
-            _jsModule ??= await js.InvokeAsync<IJSInProcessObjectReference>("import", "./Pages/Panels/SampleList.razor.js");
-            await action(_jsModule);
+            await action(await GetModuleAsync());
             Error = null;
         }
         catch (JSException ex)

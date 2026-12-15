@@ -1,6 +1,6 @@
 namespace Blazor.Midi.GoKeys.Services;
 
-public class SongService(IAppConfigService configService) : ISongService
+public class SongService(IAppConfigService configService, IPatternService patternService) : ISongService
 {
     private int _startIndex;
     private Song? _startIndexSong;
@@ -42,13 +42,30 @@ public class SongService(IAppConfigService configService) : ISongService
         return null;
     }
 
-    public void Delete()
+    public IReadOnlyList<string> OwnPatterns
+        => Selected is Song song
+            ? [.. song.Patterns
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(p => !Songs.Any(s => s != song && s.Patterns.Contains(p, StringComparer.OrdinalIgnoreCase)))]
+            : [];
+
+    public void Delete(bool withPatterns)
     {
         if (Selected is not Song song) return;
 
+        var patterns = withPatterns ? OwnPatterns : [];
         configService.Config.Songs.Remove(song);
         configService.Config.SelectedSong = Songs.FirstOrDefault()?.Name;
-        configService.Save();
+
+        // Also saves the songs
+        if (patterns.Count > 0)
+        {
+            patternService.Delete(patterns);
+        }
+        else
+        {
+            configService.Save();
+        }
     }
 
     public void Select(string name)

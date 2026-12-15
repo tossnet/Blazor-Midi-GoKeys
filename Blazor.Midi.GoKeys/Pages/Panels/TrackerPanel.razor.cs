@@ -1,6 +1,5 @@
 using Blazor.Midi.GoKeys.Services;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 
@@ -8,15 +7,11 @@ namespace Blazor.Midi.GoKeys.Pages;
 
 public partial class TrackerPanel : IDisposable
 {
-    private const string ModuleInputId = "module-file";
-    private const long MaxModuleSize = 8 * 1024 * 1024;
-
     [Inject] private IJSInProcessRuntime js { get; set; } = default!;
     [Inject] private IAppConfigService ConfigService { get; set; } = default!;
     [Inject] private IToneService ToneService { get; set; } = default!;
     [Inject] private ISampleService SampleService { get; set; } = default!;
     [Inject] private IPatternService PatternService { get; set; } = default!;
-    [Inject] private IModuleService ModuleService { get; set; } = default!;
     [Inject] private IPatternEditorService EditorService { get; set; } = default!;
     [Inject] private IPatternTransportService Transport { get; set; } = default!;
 
@@ -42,10 +37,6 @@ public partial class TrackerPanel : IDisposable
     private int? _centeredRow;
     private int? _meteredRow;
     private bool _isStartRefused;
-
-    private int _inputKey;
-    private bool _isImporting;
-    private ModuleImport? _moduleImport;
 
     private IJSInProcessObjectReference? _module;
     private IJSInProcessObjectReference? _midiModule;
@@ -236,11 +227,7 @@ public partial class TrackerPanel : IDisposable
     }
 
     /// <summary />
-    private void OnPatternChanged(ChangeEventArgs e)
-    {
-        _moduleImport = null;
-        PatternService.Select(e.Value?.ToString() ?? string.Empty);
-    }
+    private void OnPatternChanged(ChangeEventArgs e) => PatternService.Select(e.Value?.ToString() ?? string.Empty);
 
     /// <summary />
     private void CreatePattern() => js.AskName("Name of the new pattern:", string.Empty, PatternService.Create);
@@ -254,63 +241,6 @@ public partial class TrackerPanel : IDisposable
         if (js.Invoke<bool>("confirm", $"Delete the pattern '{PatternService.Selected!.Name}'?"))
         {
             PatternService.Delete();
-        }
-    }
-
-    /// <summary />
-    private async Task ExportAsync()
-    {
-        if (PatternService.Selected is not Pattern pattern) return;
-
-        var tone = pattern.ToneNum is string num ? ToneService.GetToneByNum(num) : null;
-        var file = MidiFileWriter.Write(pattern, tone, GetSoundName);
-
-        (await GetModuleAsync()).InvokeVoid("downloadMidi", $"{pattern.Name}.mid", file);
-    }
-
-    /// <summary />
-    private async Task OpenFilePickerAsync() => (await GetModuleAsync()).InvokeVoid("openFilePicker", ModuleInputId);
-
-    /// <summary />
-    private async Task ImportAsync(InputFileChangeEventArgs e)
-    {
-        _moduleImport = null;
-
-        if (e.File.Size > MaxModuleSize)
-        {
-            _moduleImport = new ModuleImport(false, $"'{e.File.Name}' is too big to be an Amiga module.");
-            _inputKey++;
-            return;
-        }
-
-        _isImporting = true;
-        try
-        {
-            using var content = new MemoryStream();
-            await using var stream = e.File.OpenReadStream(MaxModuleSize);
-            await stream.CopyToAsync(content);
-            _moduleImport = await ModuleService.ImportAsync(e.File.Name, content.ToArray());
-        }
-        catch (Exception ex) when (ex is IOException or JSException)
-        {
-            _moduleImport = new ModuleImport(false, $"'{e.File.Name}' could not be read.");
-            Console.WriteLine(ex.Message);
-        }
-        finally
-        {
-            _isImporting = false;
-            _inputKey++;
-        }
-    }
-
-    /// <summary />
-    private async Task DeleteModuleAsync(string module)
-    {
-        var count = PatternService.Patterns.Count(p => p.Module == module);
-        if (js.Invoke<bool>("confirm", $"Delete the song and the {count} pattern(s) of the module '{module}', and its samples that no other pattern uses?"))
-        {
-            _moduleImport = null;
-            await ModuleService.RemoveAsync(module);
         }
     }
 

@@ -45,9 +45,15 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
         set
         {
             _isLooping = value;
-            _jsModule?.InvokeVoid("setLoop", value);
+            // The recording of a song must stop at its end
+            if (!IsRecordingSongAudio)
+            {
+                _jsModule?.InvokeVoid("setLoop", value);
+            }
         }
     }
+
+    public bool IsRecordingSongAudio { get; private set; }
 
     public IReadOnlyList<PatternNote> Notes
         => State == TransportState.Recording ? [.. _otherNotes, .. _recordedNotes] : _patternService.Selected?.Notes ?? [];
@@ -55,6 +61,8 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
     public event Action? Changed;
 
     public event Action<Tone>? ToneChanged;
+
+    public event Action<string?>? SongAudioRecorded;
 
     public async Task<bool> PlayAsync()
     {
@@ -68,20 +76,77 @@ public sealed class PatternTransportService : IPatternTransportService, IDisposa
     {
         if (State != TransportState.Stopped || song.Patterns.Count == 0) return true;
 
-        // Each pattern is only sent once, whatever the length of the song
-        var patternsByName = _patternService.Patterns.ToDictionary(p => p.Name, StringComparer.OrdinalIgnoreCase);
-        _songPatterns = [.. song.Patterns.Select(name => patternsByName[name])];
-        _songTone = null;
+        return await StartSongAsync(song, startIndex,
+            (module, patterns, order) => module.InvokeAsync<bool>("startPlayback", _dotNetRef, patterns, order, startIndex, IsLooping));
+    }
 
-        var patterns = _songPatterns.Distinct().ToList();
-        var order = _songPatterns.Select(p => patterns.IndexOf(p)).ToArray();
-        var playedPatterns = patterns.Select(p => GetPlayedPattern(p, p.Notes, GetTone(p))).ToArray();
+    public bool HasKeyboardNotes(Song song)
+        => GetSongPatterns(song).Distinct().Any(p => p.Notes.Any(n => n.Row < p.PlayedRows && p.GetSampleId(n.Column) is null));
+
+    public async Task ExportSongWavAsync(Song song)
+    {
+        var (patterns, order) = GetPlayedSong(GetSongPatterns(song));
+        _jsModule ??= await _js.InvokeAsync<IJSInProcessObjectReference>("import", "./Pages/Home.razor.js");
+        await _jsModule.InvokeVoidAsync("exportSongWav", $"{song.Name}.wav", patterns, order);
+    }
+
+    public async Task<string?> RecordSongAudioAsync(Song song)
+    {
+        if (State != TransportState.Stopped || IsRecordingSongAudio || song.Patterns.Count == 0) return null;
+
+        string? error = null;
+        IsRecordingSongAudio = true;
+        await StartSongAsync(song, 0, async (module, patterns, order) =>
+        {
+            error = await module.InvokeAsync<string?>("recordSongAudio", _dotNetRef, patterns, order, $"{song.Name}.wav", _configService.Config.AudioInputId);
+            return error is null;
+        });
+
+        if (error is not null)
+        {
+            IsRecordingSongAudio = false;
+            Changed?.Invoke();
+        }
+
+        return error;
+    }
+
+    /// <summary />
+    [JSInvokable]
+    public void OnAudioExported(bool isSuccess, string? error)
+    {
+        IsRecordingSongAudio = false;
+        _jsModule?.InvokeVoid("setLoop", IsLooping);
+        SongAudioRecorded?.Invoke(isSuccess ? null : error);
+        Changed?.Invoke();
+    }
+
+    private List<Pattern> GetSongPatterns(Song song)
+    {
+        var patternsByName = _patternService.Patterns.ToDictionary(p => p.Name, StringComparer.OrdinalIgnoreCase);
+        return [.. song.Patterns.Select(name => patternsByName[name])];
+    }
+
+    /// <summary>
+    /// Each pattern is only sent once, whatever the length of the song
+    /// </summary>
+    private (PlayedPattern[] Patterns, int[] Order) GetPlayedSong(List<Pattern> songPatterns)
+    {
+        var patterns = songPatterns.Distinct().ToList();
+        var order = songPatterns.Select(p => patterns.IndexOf(p)).ToArray();
+        return ([.. patterns.Select(p => GetPlayedPattern(p, p.Notes, GetTone(p)))], order);
+    }
+
+    private async Task<bool> StartSongAsync(Song song, int startIndex, Func<IJSInProcessObjectReference, PlayedPattern[], int[], ValueTask<bool>> start)
+    {
+        _songPatterns = GetSongPatterns(song);
+        _songTone = null;
+        var (patterns, order) = GetPlayedSong(_songPatterns);
 
         _patternService.Follow(_songPatterns[startIndex]);
         SongIndex = startIndex;
 
-        var isStarted = await StartAsync(TransportState.Playing, _songPatterns[startIndex],
-            module => module.InvokeAsync<bool>("startPlayback", _dotNetRef, playedPatterns, order, startIndex, IsLooping));
+        var isStarted = await StartAsync(TransportState.Playing, _songPatterns[startIndex], module => start(module, patterns, order));
 
         if (isStarted)
         {

@@ -13,6 +13,14 @@
     gap: 3px;
 }
 
+    .song-buttons + .song-buttons {
+        margin-top: 8px;
+    }
+
+.song-controls p {
+    margin-top: 8px;
+}
+
     .song-buttons ::deep .gk-button:disabled {
         opacity: 0.4;
         cursor: default;

@@ -28,9 +28,14 @@ public interface ISongService
     string? Rename(string name);
 
     /// <summary>
-    /// Deletes the active song, but not its patterns.
+    /// Distinct patterns of the active song that no other song uses.
     /// </summary>
-    void Delete();
+    IReadOnlyList<string> OwnPatterns { get; }
+
+    /// <summary>
+    /// Deletes the active song, and its <see cref="OwnPatterns"/> if asked.
+    /// </summary>
+    void Delete(bool withPatterns);
 
     void Select(string name);
 

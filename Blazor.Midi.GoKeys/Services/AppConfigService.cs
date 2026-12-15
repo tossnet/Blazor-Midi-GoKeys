@@ -114,22 +114,11 @@ public class AppConfigService(IJSInProcessRuntime js) : IAppConfigService
         names.Clear();
         foreach (var pattern in config.Patterns)
         {
-            if (pattern is null || string.IsNullOrWhiteSpace(pattern.Name)
-                || pattern.Bpm is < Pattern.MinBpm or > Pattern.MaxBpm
-                || pattern.PlayedRows is < 1 or > Pattern.RowCount
-                || pattern.TrackSamples is null || pattern.TrackSamples.Count > Pattern.MaxColumns
-                || pattern.Notes is null || !pattern.Notes.All(IsValid))
+            if (!Normalize(pattern))
                 return "it contains an invalid pattern.";
 
-            pattern.Name = pattern.Name.Trim();
             if (!names.Add(pattern.Name))
                 return $"it contains several patterns named '{pattern.Name}'.";
-
-            // The first patterns were saved without columns: all the notes are in the same one
-            if (pattern.Notes.DistinctBy(n => (n.Row, n.Column)).Count() < pattern.Notes.Count)
-            {
-                pattern.Notes = Pattern.AssignColumns(pattern.Notes);
-            }
         }
 
         var patternNames = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -147,6 +136,29 @@ public class AppConfigService(IJSInProcessRuntime js) : IAppConfigService
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Checks a pattern read from a file, and repairs what can be. Also used for the song files.
+    /// </summary>
+    public static bool Normalize([NotNullWhen(true)] Pattern? pattern)
+    {
+        if (pattern is null || string.IsNullOrWhiteSpace(pattern.Name)
+            || pattern.Bpm is < Pattern.MinBpm or > Pattern.MaxBpm
+            || pattern.PlayedRows is < 1 or > Pattern.RowCount
+            || pattern.TrackSamples is null || pattern.TrackSamples.Count > Pattern.MaxColumns
+            || pattern.Notes is null || !pattern.Notes.All(IsValid))
+            return false;
+
+        pattern.Name = pattern.Name.Trim();
+
+        // The first patterns were saved without columns: all the notes are in the same one
+        if (pattern.Notes.DistinctBy(n => (n.Row, n.Column)).Count() < pattern.Notes.Count)
+        {
+            pattern.Notes = Pattern.AssignColumns(pattern.Notes);
+        }
+
+        return true;
     }
 
     private static bool IsValid(PatternNote? note) => note is

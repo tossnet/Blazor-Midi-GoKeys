@@ -29,6 +29,11 @@ public interface IPatternService
     /// </summary>
     void Delete();
 
+    /// <summary>
+    /// Deletes these patterns, and removes them from the songs.
+    /// </summary>
+    void Delete(IReadOnlyCollection<string> names);
+
     void Select(string name);
 
     /// <summary>
@@ -37,9 +42,9 @@ public interface IPatternService
     void Follow(Pattern pattern);
 
     /// <summary>
-    /// Adds the patterns of a module and its song, whose names must be free. Selects the song and its first pattern.
+    /// Adds a song and its patterns (imported from a module or a song file), whose names must be free. Selects the song and its first pattern.
     /// </summary>
-    void AddModule(List<Pattern> patterns, Song song);
+    void AddSong(List<Pattern> patterns, Song song);
 
     /// <summary>
     /// Deletes the song and all the patterns imported from a module (<see cref="Pattern.Module"/>).

@@ -20,7 +20,7 @@
 			<GKButton Caption="@(IsRunning ? "stop" : "play")"
 					  title="Play the song from the highlighted pattern"
 					  Appearance="Appearance.Extended"
-					  Disabled="@(!IsRunning && SongService.Selected is not { Patterns.Count: > 0 })"
+					  Disabled="@(!IsRunning && (Transport.IsRecordingSongAudio || SongService.Selected is not { Patterns.Count: > 0 }))"
 					  OnClick="PlayOrStopAsync" />
 			<GKButton Caption="add"
 					  title="Add the pattern of the tracker at the end of the song"
@@ -38,11 +38,49 @@
 					  Disabled="@(IsRunning || SongService.Selected is null)"
 					  OnClick="RenameSong" />
 			<GKButton Caption="delete"
-					  title="Delete the song, but not its patterns"
+					  title="Delete the song, and its patterns if you want"
 					  Appearance="Appearance.Extended"
-					  Disabled="@(IsRunning || SongService.Selected is null)"
-					  OnClick="DeleteSong" />
+					  Disabled="@(IsRunning || _isImporting || SongService.Selected is null)"
+					  OnClick="DeleteSongAsync" />
 		</div>
+		<div class="song-buttons">
+			<GKButton Caption="import"
+					  title="Import a song file (.gksong), or an Amiga module (.mod)"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(IsRunning || _isImporting)"
+					  OnClick="OpenFilePicker" />
+			<GKButton Caption="export"
+					  title="Download the song with its patterns and samples (.gksong), to open it on another computer"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(IsRunning || _isImporting || SongService.Selected is not { Patterns.Count: > 0 })"
+					  OnClick="ExportSongAsync" />
+			<GKButton Caption="midi"
+					  title="Download the whole song as a MIDI file (.mid)"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(IsRunning || _isImporting || SongService.Selected is not { Patterns.Count: > 0 })"
+					  OnClick="ExportMidi" />
+			<GKButton Caption="wav"
+					  title="Download the song as an audio file (.wav). If the GO:KEYS plays in it, the song is played once to record the keyboard"
+					  Appearance="Appearance.Extended"
+					  Disabled="@(IsRunning || _isImporting || _isExportingWav || Transport.IsRecordingSongAudio || SongService.Selected is not { Patterns.Count: > 0 })"
+					  OnClick="ExportWavAsync" />
+		</div>
+
+		@* New input after each file: otherwise choosing the same file again does nothing.
+		   All the files are accepted: on the Amiga, the names start with "mod." The content tells the kind of file *@
+		<InputFile @key="_inputKey"
+				   id="@ModuleInputId"
+				   hidden
+				   OnChange="ImportAsync" />
+
+		@if (Transport.IsRecordingSongAudio)
+		{
+			<p role="status">Recording the song with the sound of the keyboard: press "stop" to cancel.</p>
+		}
+		else if (_moduleImport is { } moduleImport)
+		{
+			<p role="@(moduleImport.IsSuccess ? "status" : "alert")">@moduleImport.Message</p>
+		}
 	</div>
 
 	<div class="song-content" @ref="_content">
@@ -53,7 +91,7 @@
 
 		@if (SongService.Selected is not Song current)
 		{
-			<p>Press "new" to create your first song, then "add" to put the pattern of the tracker (f2) in it.</p>
+			<p>Press "new" to create your first song, then "add" to put the pattern of the tracker (f2) in it. Or press "import" to open a song file, or to make a song from an Amiga module.</p>
 		}
 		else if (current.Patterns.Count == 0)
 		{

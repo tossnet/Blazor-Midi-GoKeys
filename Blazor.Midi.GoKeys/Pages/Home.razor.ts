@@ -1,6 +1,9 @@
 ﻿import {
-    getAudioContext, getAudioLatency, getLiveTime, getSyncedTime, previewSample, resumeAudio, startSample, stopSamples, syncClock, type Voice
+    closeRecorder, connectRecorder, encodeWav, getAudioContext, getAudioLatency, getInputError, getInputLatency, getLiveTime, getProcessedTime,
+    getSyncedTime, openStream, preventClipping, previewSample, renderSamples, resumeAudio, startSample, stopSamples, syncClock,
+    type AudioTake, type RecorderInput, type RenderedNote, type Voice
 } from './Panels/SampleList.razor.js';
+import { downloadBlob } from './Panels/SettingsPanel.razor.js';
 
 let midiAccess = null;
 let output = null;
@@ -451,14 +454,18 @@ export function setSampleDelay(value: number) {
     sampleDelay = value;
 }
 
-// order: indexes of the patterns to play one after the other. The loop goes back to the first one, even when starting from another
-export async function startPlayback(helper, patterns: PlayedPattern[], order: number[], firstIndex: number, loop: boolean) {
+// order: indexes of the patterns to play one after the other. The loop goes back to the first one, even when starting from another.
+// onFinished: called when it stops, with isComplete true if the end of the song was reached, and the time of its start
+export async function startPlayback(helper, patterns: PlayedPattern[], order: number[], firstIndex: number, loop: boolean,
+    onFinished: ((isComplete: boolean, start: number) => void) | null = null) {
     stopTransport();
     const hasSamples = patterns.some(pattern => pattern.notes.some(note => note.sampleId));
     if (patterns.every(pattern => pattern.notes.length === 0) || (!output && !hasSamples))
         return false;
 
-    if (hasSamples)
+    // The audio clock also places the recorded audio of the keyboard
+    const usesAudio = hasSamples || !!onFinished;
+    if (usesAudio)
         await resumeAudio();
 
     isLooping = loop;
@@ -466,9 +473,10 @@ export async function startPlayback(helper, patterns: PlayedPattern[], order: nu
     const start = performance.now() + getStartDelay(hasSamples);
     const queues = createQueues(patterns, order, firstIndex, start, () => isLooping);
     let index = firstIndex;
+    let isComplete = false;
 
     const tick = (now: number, current: Transport) => {
-        if (hasSamples)
+        if (usesAudio)
             syncClock();
         queues.forEach(queue => queue.tick(now));
 
@@ -476,6 +484,7 @@ export async function startPlayback(helper, patterns: PlayedPattern[], order: nu
         let end: number;
         while (now >= (end = current.start + current.rowCount * current.rowMs)) {
             if (index === order.length - 1 && !isLooping) {
+                isComplete = true;
                 stopTransport();
                 return;
             }
@@ -490,8 +499,143 @@ export async function startPlayback(helper, patterns: PlayedPattern[], order: nu
     };
 
     const { bpm, rowCount } = patterns[order[index]];
-    runTransport({ helper, rowMs: getRowDuration(bpm), rowCount, start, tick, stop: () => queues.forEach(queue => queue.stop()) });
+    const stop = () => {
+        queues.forEach(queue => queue.stop());
+        onFinished?.(isComplete, start);
+    };
+    runTransport({ helper, rowMs: getRowDuration(bpm), rowCount, start, tick, stop });
     return true;
+}
+
+// ---------- Songs: export to a WAV file ----------
+
+const EXPORT_SAMPLE_RATE = 48000;
+const CAPTURE_TAIL_SECONDS = 2; // The keyboard still sounds after the last note: release, reverb
+
+// Notes of the samples, played once in the order of the song, with the same ends as the playback
+function getSongNotes(patterns: PlayedPattern[], order: number[]) {
+    const notes: RenderedNote[] = [];
+    let stepStart = 0;
+    for (const { events, duration } of getSteps(patterns, order, note => !!note.sampleId)) {
+        const starts = new Map<PatternNote, number>();
+        for (const { offset, note, isOn } of events) {
+            if (isOn)
+                starts.set(note, stepStart + offset);
+            else
+                notes.push({ sampleId: note.sampleId, key: note.key, velocity: note.velocity, start: starts.get(note) / 1000, end: (stepStart + offset) / 1000 });
+        }
+        stepStart += duration;
+    }
+    return { notes, seconds: stepStart / 1000 };
+}
+
+// Only the samples: the computer cannot make the sound of the GO:KEYS. Faster than real time
+export async function exportSongWav(fileName: string, patterns: PlayedPattern[], order: number[]) {
+    const { notes, seconds } = getSongNotes(patterns, order);
+    const take = await renderSamples(notes, Math.ceil(seconds * EXPORT_SAMPLE_RATE), EXPORT_SAMPLE_RATE);
+    preventClipping(take);
+    downloadBlob(fileName, encodeWav(take));
+}
+
+// Plays the song once from the start, and records the GO:KEYS from its audio input. The samples are rendered, then added at their place.
+// Returns an error, or null if it started: OnAudioExported tells the end. The playback is stopped like the others
+export async function recordSongAudio(helper, patterns: PlayedPattern[], order: number[], fileName: string, inputId: string | null): Promise<string | null> {
+    stopTransport();
+    if (!output)
+        return 'The keyboard is not connected.';
+    if (!navigator.mediaDevices)
+        return 'This browser cannot record audio.';
+
+    let input: RecorderInput;
+    try {
+        input = await connectRecorder(await openStream(inputId));
+    }
+    catch (e) {
+        console.error('🎙️ Song audio:', e);
+        return getInputError(e);
+    }
+
+    const chunks: Float32Array[][] = [];
+    let recordStart: number | null = null; // Context time of the first recorded frame
+    let isInputLost = false;
+    let onRecordingStopped: () => void = null;
+
+    input.node.port.onmessage = ({ data }) => {
+        if (data.type === 'stopped')
+            onRecordingStopped?.();
+        else if (data.channels) {
+            recordStart ??= data.startTime;
+            chunks.push(data.channels);
+        }
+    };
+    input.stream.getAudioTracks()[0].onended = () => {
+        isInputLost = true;
+        stopTransport();
+    };
+    input.node.port.postMessage('start');
+
+    const finish = async (isComplete: boolean, start: number) => {
+        if (isComplete)
+            await new Promise(resolve => setTimeout(resolve, CAPTURE_TAIL_SECONDS * 1000));
+        if (!isInputLost) {
+            await new Promise<void>(resolve => {
+                onRecordingStopped = resolve;
+                input.node.port.postMessage('stop');
+            });
+        }
+        closeRecorder(input);
+
+        if (!isComplete || isInputLost || recordStart === null) {
+            helper.invokeMethod('OnAudioExported', false, isInputLost ? 'The audio input was disconnected: no file was made.' : 'The song was stopped: no file was made.');
+            return;
+        }
+
+        try {
+            const sampleRate = input.node.context.sampleRate;
+            const recorded = joinChunks(chunks);
+            // Frame of the recording where the song starts: the keyboard is heard there
+            const firstFrame = Math.round((getProcessedTime(start) + getInputLatency(input) - recordStart) * sampleRate);
+            const { notes, seconds } = getSongNotes(patterns, order);
+            const take = await renderSamples(notes, Math.ceil((seconds + CAPTURE_TAIL_SECONDS) * sampleRate), sampleRate);
+            mixInto(take, recorded, firstFrame);
+            preventClipping(take);
+            downloadBlob(fileName, encodeWav(take));
+            helper.invokeMethod('OnAudioExported', true, null);
+        }
+        catch (e) {
+            console.error('🎙️ Song audio:', e);
+            helper.invokeMethod('OnAudioExported', false, 'The audio file could not be made.');
+        }
+    };
+
+    const isStarted = await startPlayback(helper, patterns, order, 0, false, (isComplete, start) => finish(isComplete, start));
+    if (!isStarted) {
+        closeRecorder(input);
+        return 'Nothing to play: the patterns are empty.';
+    }
+    return null;
+}
+
+function joinChunks(chunks: Float32Array[][]): Float32Array[] {
+    const frameCount = chunks.reduce((sum, chunk) => sum + chunk[0].length, 0);
+    return [0, 1].map(channel => {
+        const samples = new Float32Array(frameCount);
+        let offset = 0;
+        for (const chunk of chunks) {
+            samples.set(chunk[channel], offset);
+            offset += chunk[channel].length;
+        }
+        return samples;
+    });
+}
+
+// Adds the recording to the take, from one of its frames: negative if the recording started too late
+function mixInto({ channels }: AudioTake, recorded: Float32Array[], firstFrame: number) {
+    channels.forEach((samples, channel) => {
+        const source = recorded[channel];
+        for (let i = Math.max(0, -firstFrame); i < samples.length && firstFrame + i < source.length; i++)
+            samples[i] += source[firstFrame + i];
+    });
 }
 
 // The other notes of the pattern are played during the recording

@@ -1,6 +1,3 @@
-import { downloadBlob } from './SettingsPanel.razor.js';
-
-export { openFilePicker } from './SettingsPanel.razor.js';
 
 const moveKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'];
 const gridKeys = [...moveKeys, 'Delete', 'Backspace'];
@@ -93,8 +90,4 @@ export function hitMeters(grid: HTMLElement, velocities: number[]) {
             { clipPath: [`inset(${(1 - level) * 100}% 0 0 0)`, 'inset(100% 0 0 0)'] },
             { duration: level * METER_FALL_MS, pseudoElement: '::before' });
     });
-}
-
-export function downloadMidi(fileName: string, file: Uint8Array<ArrayBuffer>) {
-    downloadBlob(fileName, new Blob([file], { type: 'audio/midi' }));
 }

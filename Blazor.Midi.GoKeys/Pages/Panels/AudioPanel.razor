@@ -35,8 +35,8 @@
 					  title="Download the recording as a WAV file"
 					  Disabled="@(!_state.HasTake)"
 					  OnClick="Download" />
-			<GKButton Caption="sample"
-					  title="Use the recording as a sample in the tracker"
+			<GKButton Caption="add"
+					  title="Add the recording to the samples, for the tracker"
 					  Disabled="@(!_state.HasTake)"
 					  OnClick="CreateSampleAsync" />
 			@if (_state.Error is not null)

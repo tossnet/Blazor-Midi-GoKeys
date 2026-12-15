@@ -53,6 +53,14 @@ public class PatternService(IAppConfigService configService) : IPatternService
         configService.Save();
     }
 
+    public void Delete(IReadOnlyCollection<string> names)
+    {
+        configService.Config.Patterns.RemoveAll(p => names.Any(name => IsNamed(p, name)));
+        RemoveUnknownFromSongs();
+        configService.Config.SelectedPattern = Selected?.Name;
+        configService.Save();
+    }
+
     public void Select(string name)
     {
         configService.Config.SelectedPattern = name;
@@ -61,7 +69,7 @@ public class PatternService(IAppConfigService configService) : IPatternService
 
     public void Follow(Pattern pattern) => configService.Config.SelectedPattern = pattern.Name;
 
-    public void AddModule(List<Pattern> patterns, Song song)
+    public void AddSong(List<Pattern> patterns, Song song)
     {
         configService.Config.Patterns.AddRange(patterns);
         configService.Config.Songs.Add(song);
